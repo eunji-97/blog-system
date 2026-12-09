@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: blog-system
+  profiles:
+    default: test
+  datasource:
+    url: jdbc:h2:mem:blogdb;MODE=MySQL;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    open-in-view: false
+
+security:
+  jwt:
+    secret: test-only-jwt-signing-secret-key-32bytes!
+    access-token-expiration-seconds: 1800

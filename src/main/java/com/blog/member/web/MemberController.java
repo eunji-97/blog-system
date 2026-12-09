@@ -1,0 +1,30 @@
+package com.blog.member.web;
+
+import com.blog.member.application.MemberResult;
+import com.blog.member.application.MemberService;
+import com.blog.member.web.request.RegisterMemberRequest;
+import com.blog.member.web.response.MemberResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1/members")
+@RequiredArgsConstructor
+public class MemberController {
+
+    private final MemberService memberService;
+
+    @PostMapping
+    public ResponseEntity<MemberResponse> register(
+            @Valid @RequestBody RegisterMemberRequest request) {
+        MemberResult result =
+                memberService.register(request.email(), request.rawPassword(), request.nickname());
+        return ResponseEntity.status(HttpStatus.CREATED).body(MemberResponse.from(result));
+    }
+}
