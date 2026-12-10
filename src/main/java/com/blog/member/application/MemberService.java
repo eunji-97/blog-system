@@ -37,4 +37,17 @@ public class MemberService {
         Member saved = memberRepository.save(Member.register(email, passwordHash, nickname));
         return MemberResult.from(saved);
     }
+
+    @Transactional(readOnly = true)
+    public MemberResult findById(Long memberId) {
+        if (memberId == null) {
+            throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
+        }
+        Member member =
+                memberRepository
+                        .findById(memberId)
+                        .orElseThrow(
+                                () -> new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND));
+        return MemberResult.from(member);
+    }
 }

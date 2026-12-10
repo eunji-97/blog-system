@@ -104,11 +104,11 @@
 ### Phase 6: 회원 로그인 유스케이스 및 API 구현 (`POST /api/v1/auth/login`)
 - **연관 규칙 및 인수 조건**: `R3`, `R8`, `R9`, `AC11`–`AC15`, `AC20`, `AC21`
 - **체크리스트**:
-  - [ ] `com.blog.auth.application` 패키지에 로그인 서비스 유스케이스를 구현한다.
-  - [ ] 로그인 서비스에서 이메일 정규화 조회(`R3`), `PasswordEncoder.matches` 검증, `JwtTokenProvider` 액세스 토큰 발급을 수행한다.
-  - [ ] 이메일 미존재 실패와 비밀번호 불일치 실패가 동일한 예외·에러 코드·에러 메시지를 반환하도록 구현한다 (`AC15`).
-  - [ ] `com.blog.auth.web` 패키지에 로그인 요청 DTO, 로그인 응답 DTO(`accessToken`, `tokenType`, `expiresInSeconds`), `AuthController`를 구현한다.
-  - [ ] `AuthServiceTest` 단위 테스트와 `AuthApiTest` 통합 테스트를 작성한다.
+  - [x] `com.blog.auth.application` 패키지에 로그인 서비스 유스케이스를 구현한다.
+  - [x] 로그인 서비스에서 이메일 정규화 조회(`R3`), `PasswordEncoder.matches` 검증, `JwtTokenProvider` 액세스 토큰 발급을 수행한다.
+  - [x] 이메일 미존재 실패와 비밀번호 불일치 실패가 동일한 예외·에러 코드·에러 메시지를 반환하도록 구현한다 (`AC15`).
+  - [x] `com.blog.auth.web` 패키지에 로그인 요청 DTO, 로그인 응답 DTO(`accessToken`, `tokenType`, `expiresInSeconds`), `AuthController`를 구현한다.
+  - [x] `AuthServiceTest` 단위 테스트와 `AuthApiTest` 통합 테스트를 작성한다.
 - **단계 검증 항목**:
   - 정상 로그인(대문자·공백 포함 이메일 포함) 시 HTTP `200 OK`와 `accessToken`, `tokenType`(`Bearer`), `expiresInSeconds`(1,800초)를 반환함을 검증해야 합니다 (`AC11`, `AC12`) (**MUST**).
   - 미등록 이메일과 불일치 원문 비밀번호 요청 모두 HTTP `401 Unauthorized`와 동일한 `code`·`message`를 반환함을 검증해야 합니다 (`AC13`–`AC15`) (**MUST**).
@@ -117,9 +117,9 @@
 ### Phase 7: 내 정보 조회 유스케이스 및 API 구현 (`GET /api/v1/members/me`)
 - **연관 규칙 및 인수 조건**: `R9`, `AC16`–`AC21`
 - **체크리스트**:
-  - [ ] 인증된 회원 식별자(`memberId`)를 조회하는 서비스 유스케이스를 구현한다.
-  - [ ] `MemberController`에 `GET /api/v1/members/me` 엔드포인트를 구현하여 `id`, `email`, `nickname`을 반환한다 (`AC16`, `AC19`).
-  - [ ] 내 정보 조회 서비스 단위 테스트와 API 통합 테스트를 작성한다.
+  - [x] 인증된 회원 식별자(`memberId`)를 조회하는 서비스 유스케이스를 구현한다.
+  - [x] `MemberController`에 `GET /api/v1/members/me` 엔드포인트를 구현하여 `id`, `email`, `nickname`을 반환한다 (`AC16`, `AC19`).
+  - [x] 내 정보 조회 서비스 단위 테스트와 API 통합 테스트를 작성한다.
 - **단계 검증 항목**:
   - 유효한 `Authorization: Bearer <AccessToken>` 헤더 요청 시 HTTP `200 OK`와 인증된 회원의 `id`, `email`, `nickname`을 반환하고 비밀번호·해시를 미포함함을 검증해야 합니다 (`AC16`, `AC19`) (**MUST**).
   - `Authorization` 헤더 누락, 잘못된 헤더 접두사, 서명 변조 토큰, 만료 토큰 요청 시 HTTP `401 Unauthorized`를 반환함을 검증해야 합니다 (`AC17`, `AC18`) (**MUST**).
@@ -128,10 +128,10 @@
 ### Phase 8: 전체 인증 흐름 E2E 통합 검증 및 마무리
 - **연관 인수 조건**: `AC1`–`AC21` 전체
 - **체크리스트**:
-  - [ ] 회원 가입 → 로그인 → 발급된 액세스 토큰으로 내 정보 조회까지 이어지는 E2E 통합 테스트를 작성한다.
-  - [ ] 전체 흐름의 모든 응답에서 `Set-Cookie` 헤더에 `JSESSIONID`가 생성되지 않음을 검증한다 (`AC20`).
-  - [ ] `docs/domain/01-member.md`, `docs/spec/01-member-auth.md`, `docs/adr/0001`–`0005`, `docs/plan/01-member-auth.md`와 구현 코드 간 불일치가 없는지 대조한다.
-  - [ ] 기능 단위 구현 완료 후 PR 또는 머지 전 `/explain-diff` 스킬로 학습용 HTML 문서 생성을 권장한다 (**SHOULD**).
+  - [x] 회원 가입 → 로그인 → 발급된 액세스 토큰으로 내 정보 조회까지 이어지는 E2E 통합 테스트를 작성한다.
+  - [x] 전체 흐름의 모든 응답에서 `Set-Cookie` 헤더에 `JSESSIONID`가 생성되지 않음을 검증한다 (`AC20`).
+  - [x] `docs/domain/01-member.md`, `docs/spec/01-member-auth.md`, `docs/adr/0001`–`0005`, `docs/plan/01-member-auth.md`와 구현 코드 간 불일치가 없는지 대조한다.
+  - [x] 기능 단위 구현 완료 후 PR 또는 머지 전 `/explain-diff` 스킬로 학습용 HTML 문서 생성을 권장한다 (**SHOULD**).
 - **단계 검증 항목**:
   - E2E 통합 테스트를 포함한 전체 `./gradlew spotlessApply check pitest` 명령이 오류 0건으로 통과해야 합니다 (**MUST**).
   - ArchUnit 규칙 5건, Checkstyle 경고 0건, PMD 위반 0건, SpotBugs 결함 0건, PITest 변이 테스트 리포트를 확인해야 합니다 (**MUST**).

@@ -8,6 +8,8 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,5 +28,11 @@ public class MemberController {
         MemberResult result =
                 memberService.register(request.email(), request.rawPassword(), request.nickname());
         return ResponseEntity.status(HttpStatus.CREATED).body(MemberResponse.from(result));
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<MemberResponse> getMe(@AuthenticationPrincipal Long memberId) {
+        MemberResult result = memberService.findById(memberId);
+        return ResponseEntity.ok(MemberResponse.from(result));
     }
 }

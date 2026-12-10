@@ -14,7 +14,8 @@ public enum MemberErrorCode {
     INVALID_PASSWORD_HASH(ErrorCategory.INVALID_INPUT, "비밀번호 해시는 비어 있을 수 없습니다."),
     INVALID_NICKNAME(ErrorCategory.INVALID_INPUT, "닉네임은 완성형 한글과 숫자만 포함해야 합니다."),
     DUPLICATE_EMAIL(ErrorCategory.CONFLICT, "이미 등록된 이메일입니다."),
-    DUPLICATE_NICKNAME(ErrorCategory.CONFLICT, "이미 등록된 닉네임입니다.");
+    DUPLICATE_NICKNAME(ErrorCategory.CONFLICT, "이미 등록된 닉네임입니다."),
+    MEMBER_NOT_FOUND(ErrorCategory.NOT_FOUND, "회원을 찾을 수 없습니다.");
 
     private final ErrorCategory category;
     private final String defaultMessage;

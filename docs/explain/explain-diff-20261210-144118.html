@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explain Diff — blog-system 로그인 · 내 정보 조회 · E2E (Phase 6–8)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --purple: #c084fc;
+      --purple-bg: rgba(192, 132, 252, 0.14);
+      --code-bg: #0b1120;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+    }
+
+    /* Sticky Header & Progress */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #fff;
+    }
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: #fff;
+      background: var(--surface);
+    }
+    .progress-wrap {
+      width: 100%;
+      height: 3px;
+      background: var(--surface);
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--purple));
+      transition: width 0.15s ease;
+    }
+    .quiz-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+
+    /* Layout */
+    main {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 80px;
+    }
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.12), rgba(192, 132, 252, 0.10));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 1.65rem;
+      color: #fff;
+      line-height: 1.3;
+    }
+    .hero p {
+      margin: 0 0 18px;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi-label {
+      font-size: 0.76rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .kpi-value {
+      font-family: var(--mono);
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 4px;
+      color: #fff;
+    }
+    .kpi-value .plus { color: var(--green); }
+    .kpi-value .minus { color: var(--red); }
+
+    section {
+      margin-top: 34px;
+      scroll-margin-top: 84px;
+    }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .step-num {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--bg);
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .section-header h2 {
+      margin: 0;
+      font-size: 1.32rem;
+      color: #fff;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 1.08rem;
+      color: #fff;
+    }
+    .card p { margin: 0 0 10px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .badge.spec { border-color: rgba(56, 189, 248, 0.45); color: var(--accent); background: var(--accent-soft); }
+    .badge.adr { border-color: rgba(192, 132, 252, 0.45); color: var(--purple); background: var(--purple-bg); }
+    .badge.rule { border-color: rgba(34, 197, 94, 0.45); color: var(--green); background: var(--green-bg); }
+
+    /* Table */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      background: var(--surface-2);
+    }
+    td code, p code, li code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+    .tag-new {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .tag-mod {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--amber-bg);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+    .num-plus { color: var(--green); font-family: var(--mono); font-weight: 600; }
+    .num-minus { color: var(--red); font-family: var(--mono); font-weight: 600; }
+
+    /* Diagrams */
+    .diagram-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    .diagram-caption {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 8px;
+      text-align: center;
+    }
+
+    /* Pillars */
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .pillar {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .pillar h4 {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font-size: 0.96rem;
+    }
+    .pillar p {
+      margin: 0;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    /* Diff Blocks */
+    .walk-block {
+      scroll-margin-top: 86px;
+    }
+    .diff-block {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+    .diff-header {
+      background: #131c31;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.78rem;
+    }
+    .diff-lines {
+      overflow-x: auto;
+      padding: 8px 0;
+    }
+    .diff-line {
+      display: block;
+      padding: 1px 14px;
+      white-space: pre;
+    }
+    .diff-add {
+      background: rgba(34, 197, 94, 0.14);
+      color: #bbf7d0;
+    }
+    .diff-del {
+      background: rgba(248, 113, 113, 0.15);
+      color: #fecaca;
+    }
+    .diff-ctx {
+      color: #94a3b8;
+    }
+    .diff-hunk {
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    /* Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin-top: 12px;
+      border-left: 4px solid;
+      font-size: 0.91rem;
+    }
+    .callout-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+      display: block;
+    }
+    .callout.security {
+      background: var(--red-bg);
+      border-color: var(--red);
+    }
+    .callout.security .callout-title { color: #fca5a5; }
+    .callout.tradeoff {
+      background: var(--amber-bg);
+      border-color: var(--amber);
+    }
+    .callout.tradeoff .callout-title { color: #fde68a; }
+    .callout.edge {
+      background: var(--purple-bg);
+      border-color: var(--purple);
+    }
+    .callout.edge .callout-title { color: #e9d5ff; }
+    .callout.arch {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+    .callout.arch .callout-title { color: #7dd3fc; }
+
+    /* Quiz & PR Gate */
+    .quiz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+      transition: border-color 0.2s ease;
+    }
+    .quiz-card.correct { border-color: var(--green); }
+    .quiz-card.incorrect { border-color: var(--red); }
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .quiz-tag {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .quiz-question {
+      font-size: 1.02rem;
+      font-weight: 600;
+      color: #fff;
+      margin: 0 0 14px;
+    }
+    .options {
+      display: grid;
+      gap: 9px;
+    }
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 0.93rem;
+    }
+    .option-label:hover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .option-label input {
+      margin-top: 4px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .option-label.opt-right {
+      border-color: var(--green);
+      background: var(--green-bg);
+    }
+    .option-label.opt-wrong {
+      border-color: var(--red);
+      background: var(--red-bg);
+    }
+    .quiz-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 14px;
+      flex-wrap: wrap;
+    }
+    button {
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: var(--accent);
+      color: #0b1120;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary {
+      background: var(--surface-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: #fff; }
+    .feedback {
+      display: none;
+      margin-top: 14px;
+      padding: 12px 15px;
+      border-radius: 9px;
+      font-size: 0.91rem;
+    }
+    .feedback.show { display: block; }
+    .feedback.ok {
+      background: var(--green-bg);
+      border: 1px solid rgba(34, 197, 94, 0.45);
+      color: #dcfce7;
+    }
+    .feedback.ng {
+      background: var(--red-bg);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fee2e2;
+    }
+    .jump-link {
+      display: inline-block;
+      margin-top: 8px;
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .jump-link:hover { text-decoration: underline; }
+
+    .gate-controls {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 18px 0;
+    }
+    .gate-banner {
+      display: none;
+      border-radius: 14px;
+      padding: 22px 24px;
+      margin-top: 18px;
+      border: 2px solid;
+    }
+    .gate-banner.show { display: block; }
+    .gate-banner.pass {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: var(--green);
+    }
+    .gate-banner.hold {
+      background: rgba(248, 113, 113, 0.12);
+      border-color: var(--red);
+    }
+    .gate-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      margin: 0 0 8px;
+    }
+    .gate-banner.pass .gate-title { color: #86efac; }
+    .gate-banner.hold .gate-title { color: #fca5a5; }
+    .review-list {
+      margin: 12px 0 0;
+      padding-left: 20px;
+    }
+    .review-list li { margin-bottom: 6px; }
+    .review-list a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .review-list a:hover { text-decoration: underline; }
+
+    ul.clean { margin: 8px 0 0; padding-left: 20px; }
+    ul.clean li { margin-bottom: 6px; }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>blog-system</span>
+        <span class="brand-badge">explain-diff · Phase 6–8</span>
+      </div>
+      <nav class="nav-links" aria-label="문서 목차">
+        <a href="#context">1. 맥락</a>
+        <a href="#intuition">2. 직관</a>
+        <a href="#walkthrough">3. 해설</a>
+        <a href="#quiz">4. PR 게이트 퀴즈</a>
+        <span class="quiz-pill" id="quiz-progress">퀴즈 0/5</span>
+      </nav>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="read-progress"></div></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>회원 로그인 · 내 정보 조회 · 전체 E2E 인증 흐름 완성</h1>
+      <p>
+        기준 커밋 <code>0efb18f</code> 대비 워킹 트리 변경분(Phase 6–8)을 <strong>맥락 → 직관 → 해설 → 5문제 회상 퀴즈(PR 게이트)</strong> 순서로 정리한 오프라인 학습 문서입니다.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">변경 파일 수</div>
+          <div class="kpi-value">16 files</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">줄 수 변경 (전체)</div>
+          <div class="kpi-value"><span class="plus">+970</span> / <span class="minus">-13</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">프로덕션 / 테스트</div>
+          <div class="kpi-value">9 / 5 files</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">PITest 변이 탐지</div>
+          <div class="kpi-value">86/88 (98%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: CONTEXT -->
+    <section id="context">
+      <div class="section-header">
+        <span class="step-num">SECTION 1</span>
+        <h2>맥락 (Context)</h2>
+      </div>
+
+      <div class="card">
+        <h3>해결하는 문제와 변경 배경</h3>
+        <p>
+          직전 커밋(<code>0efb18f</code>)까지 시스템은 회원 가입(<code>POST /api/v1/members</code>)과 Stateless JWT 보안 필터(<code>JwtTokenProvider</code>, <code>JwtAuthenticationFilter</code>, <code>SecurityConfig</code>)까지만 구현한 상태였습니다.
+        </p>
+        <p>
+          이번 변경분은 가입한 회원이 실제로 <strong>액세스 토큰(<code>AccessToken</code>)을 발급받고(<code>POST /api/v1/auth/login</code>)</strong>, 발급받은 토큰으로 <strong>보호된 내 정보 조회 API(<code>GET /api/v1/members/me</code>)를 호출하는 전체 1차 MVP 인증 흐름</strong>을 완성합니다.
+        </p>
+        <div class="badge-row">
+          <span class="badge spec">AC11–AC15 로그인 &amp; 동일 401</span>
+          <span class="badge spec">AC16–AC19 내 정보 조회</span>
+          <span class="badge spec">AC20 JSESSIONID 미생성</span>
+          <span class="badge spec">AC21 표준 오류 JSON</span>
+          <span class="badge rule">R3 이메일 정규화</span>
+          <span class="badge rule">R8 BCrypt 해시 검증</span>
+          <span class="badge rule">R9 비밀번호·토큰 비노출</span>
+          <span class="badge adr">ADR-0001 Stateless JWT</span>
+          <span class="badge adr">ADR-0004 ArchUnit 단방향 경계</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>변경된 파일 목록 (16개 파일, +970 / -13)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>구분</th>
+              <th>파일 경로</th>
+              <th>상태</th>
+              <th>변경 줄 수</th>
+              <th>역할</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/auth/domain/AuthErrorCode.java</code></td>
+              <td><span class="tag-mod">수정</span></td>
+              <td><span class="num-plus">+1</span></td>
+              <td>로그인 실패 단일 에러 코드 <code>INVALID_CREDENTIALS</code> 추가</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/auth/application/AuthService.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+47</span></td>
+              <td>이메일 정규화 조회, BCrypt 검증, JWT 발급 유스케이스</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/auth/application/LoginResult.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+19</span></td>
+              <td>로그인 결과 레코드 및 <code>accessToken=****</code> 마스킹</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/auth/web/AuthController.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+27</span></td>
+              <td><code>POST /api/v1/auth/login</code> 엔드포인트 (<code>200 OK</code>)</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/auth/web/request/LoginRequest.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+13</span></td>
+              <td>로그인 요청 DTO (<code>@NotBlank</code>, <code>rawPassword=****</code> 마스킹)</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/auth/web/response/LoginResponse.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+20</span></td>
+              <td>로그인 응답 DTO (<code>accessToken</code>, <code>tokenType</code>, <code>expiresInSeconds</code>)</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/member/domain/MemberErrorCode.java</code></td>
+              <td><span class="tag-mod">수정</span></td>
+              <td><span class="num-plus">+2</span> / <span class="num-minus">-1</span></td>
+              <td>미존재 회원 조회용 <code>MEMBER_NOT_FOUND(404)</code> 추가</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/member/application/MemberService.java</code></td>
+              <td><span class="tag-mod">수정</span></td>
+              <td><span class="num-plus">+13</span></td>
+              <td>인증된 회원 식별자 기준 읽기 전용 조회 <code>findById</code> 추가</td>
+            </tr>
+            <tr>
+              <td>프로덕션</td>
+              <td><code>src/main/java/com/blog/member/web/MemberController.java</code></td>
+              <td><span class="tag-mod">수정</span></td>
+              <td><span class="num-plus">+8</span></td>
+              <td><code>GET /api/v1/members/me</code> 엔드포인트 추가</td>
+            </tr>
+            <tr>
+              <td>테스트</td>
+              <td><code>src/test/java/com/blog/auth/application/AuthServiceTest.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+145</span></td>
+              <td>로그인 서비스 단위 테스트 (정규화·동일 401·형식 오류·공백)</td>
+            </tr>
+            <tr>
+              <td>테스트</td>
+              <td><code>src/test/java/com/blog/auth/web/AuthApiTest.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+208</span></td>
+              <td>로그인 API 통합 테스트 (200/401/400, 무세션, 민감정보 비노출)</td>
+            </tr>
+            <tr>
+              <td>테스트</td>
+              <td><code>src/test/java/com/blog/member/application/MemberServiceTest.java</code></td>
+              <td><span class="tag-mod">수정</span></td>
+              <td><span class="num-plus">+48</span></td>
+              <td><code>findById</code> 정상·미존재·<code>null</code> 식별자 단위 테스트 추가</td>
+            </tr>
+            <tr>
+              <td>테스트</td>
+              <td><code>src/test/java/com/blog/member/web/MemberMeApiTest.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+183</span></td>
+              <td>내 정보 조회 API 통합 테스트 (유효/누락/비Bearer/변조/만료/404)</td>
+            </tr>
+            <tr>
+              <td>테스트</td>
+              <td><code>src/test/java/com/blog/MemberAuthFlowE2ETest.java</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+113</span></td>
+              <td>가입 → 로그인 → 내 정보 조회 전체 E2E 무세션 검증</td>
+            </tr>
+            <tr>
+              <td>문서</td>
+              <td><code>docs/plan/01-member-auth.md</code></td>
+              <td><span class="tag-mod">수정</span></td>
+              <td><span class="num-plus">+12</span> / <span class="num-minus">-12</span></td>
+              <td>Phase 6, 7, 8 체크리스트 완료 반영</td>
+            </tr>
+            <tr>
+              <td>문서</td>
+              <td><code>docs/journal/2026-12-10.md</code></td>
+              <td><span class="tag-new">신규</span></td>
+              <td><span class="num-plus">+111</span></td>
+              <td>Step 17–19 구현·검증·설계 의사결정 작업 일지</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTUITION -->
+    <section id="intuition">
+      <div class="section-header">
+        <span class="step-num">SECTION 2</span>
+        <h2>직관 (Intuition)</h2>
+      </div>
+
+      <div class="pillars">
+        <div class="pillar">
+          <h4>1. 모든 로그인 실패는 하나의 문으로 나간다</h4>
+          <p>
+            잘못된 이메일 형식, 미등록 이메일, 불일치 원문 비밀번호 모두 <code>AuthException(INVALID_CREDENTIALS)</code> 하나로 수렴합니다. 공격자가 응답 차이를 보고 가입된 이메일을 추측할 수 없습니다(<code>AC15</code>).
+          </p>
+        </div>
+        <div class="pillar">
+          <h4>2. 패키지 화살표는 한 방향으로만 흐른다</h4>
+          <p>
+            <code>auth</code> 슬라이스는 <code>member</code>의 <code>Email</code>·<code>Member</code>·<code>MemberRepository</code>를 참조합니다. 반대로 <code>MemberController.getMe()</code>는 <code>com.blog.auth</code>를 전혀 import하지 않고 Spring Security의 <code>@AuthenticationPrincipal Long</code>만 받습니다.
+          </p>
+        </div>
+        <div class="pillar">
+          <h4>3. 상태는 DB 세션이 아니라 서명된 JWT에 있다</h4>
+          <p>
+            로그인 시 1,800초 만료의 HS256 JWT를 발급하고, 보호 경로 요청마다 필터가 서명을 검증해 <code>SecurityContext</code>에 <code>memberId</code>를 일회성으로 채웁니다. 전 과정에서 HTTP 세션(<code>JSESSIONID</code>)을 생성하지 않습니다(<code>AC20</code>).
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Before vs After 아키텍처 구조 변화</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 960 270" width="100%" height="auto" role="img" aria-label="Before vs After 아키텍처 비교 다이어그램">
+            <defs>
+              <marker id="arrowBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8" />
+              </marker>
+              <marker id="arrowGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#22c55e" />
+              </marker>
+            </defs>
+
+            <!-- BEFORE PANEL -->
+            <rect x="10" y="10" width="445" height="248" rx="12" fill="#131c31" stroke="#334155" stroke-width="1.5" />
+            <text x="28" y="36" fill="#94a3b8" font-size="13" font-weight="700" font-family="monospace">BEFORE (Phase 5 완료 시점)</text>
+
+            <rect x="28" y="54" width="190" height="74" rx="8" fill="#1e293b" stroke="#475569" />
+            <text x="42" y="76" fill="#e2e8f0" font-size="12" font-weight="700">com.blog.member</text>
+            <text x="42" y="96" fill="#94a3b8" font-size="11">POST /api/v1/members</text>
+            <text x="42" y="114" fill="#64748b" font-size="11">GET /me (미구현)</text>
+
+            <rect x="245" y="54" width="192" height="74" rx="8" fill="#1e293b" stroke="#475569" />
+            <text x="259" y="76" fill="#e2e8f0" font-size="12" font-weight="700">com.blog.auth</text>
+            <text x="259" y="96" fill="#94a3b8" font-size="11">JwtTokenProvider / Filter</text>
+            <text x="259" y="114" fill="#64748b" font-size="11">POST /login (미구현)</text>
+
+            <rect x="28" y="152" width="409" height="86" rx="8" fill="#0f172a" stroke="#334155" stroke-dasharray="5 4" />
+            <text x="44" y="178" fill="#94a3b8" font-size="12">• 회원은 가입만 가능하며 액세스 토큰을 발급받을 수 없음</text>
+            <text x="44" y="200" fill="#94a3b8" font-size="12">• JwtAuthenticationFilter가 실제 보호 엔드포인트와 미연결</text>
+            <text x="44" y="222" fill="#94a3b8" font-size="12">• 가입→로그인→내 정보 조회 E2E 검증 부재</text>
+
+            <!-- AFTER PANEL -->
+            <rect x="485" y="10" width="465" height="248" rx="12" fill="#131c31" stroke="#22c55e" stroke-width="1.5" />
+            <text x="503" y="36" fill="#86efac" font-size="13" font-weight="700" font-family="monospace">AFTER (Phase 6–8 완료 시점)</text>
+
+            <rect x="503" y="54" width="205" height="94" rx="8" fill="#1e293b" stroke="#22c55e" />
+            <text x="517" y="76" fill="#ffffff" font-size="12" font-weight="700">com.blog.auth (신규 확장)</text>
+            <text x="517" y="96" fill="#86efac" font-size="11">+ POST /api/v1/auth/login</text>
+            <text x="517" y="114" fill="#86efac" font-size="11">+ AuthService / LoginResult</text>
+            <text x="517" y="132" fill="#94a3b8" font-size="11">JwtTokenProvider / Filter</text>
+
+            <rect x="742" y="54" width="190" height="94" rx="8" fill="#1e293b" stroke="#38bdf8" />
+            <text x="756" y="76" fill="#ffffff" font-size="12" font-weight="700">com.blog.member</text>
+            <text x="756" y="96" fill="#94a3b8" font-size="11">POST /api/v1/members</text>
+            <text x="756" y="114" fill="#7dd3fc" font-size="11">+ GET /api/v1/members/me</text>
+            <text x="756" y="132" fill="#7dd3fc" font-size="11">+ MemberService.findById</text>
+
+            <!-- One-way dependency arrow auth -> member -->
+            <line x1="708" y1="101" x2="740" y2="101" stroke="#38bdf8" stroke-width="2.2" marker-end="url(#arrowBlue)" />
+            <text x="712" y="92" fill="#38bdf8" font-size="10" font-family="monospace">단방향</text>
+
+            <rect x="503" y="166" width="429" height="72" rx="8" fill="#0f172a" stroke="#38bdf8" />
+            <text x="518" y="189" fill="#e2e8f0" font-size="11.5" font-weight="700">Spring Security Context (@AuthenticationPrincipal Long memberId)</text>
+            <text x="518" y="209" fill="#94a3b8" font-size="11">• member 슬라이스는 auth를 참조하지 않고 Spring Security 표준 추상화만 사용</text>
+            <text x="518" y="226" fill="#86efac" font-size="11">• ArchUnit NO_PACKAGE_CYCLES 통과 + E2E 전체 흐름 무세션 검증 완료</text>
+          </svg>
+          <div class="diagram-caption">그림 1. <code>auth → member</code> 단방향 의존을 유지하면서 로그인과 내 정보 조회를 연결한 구조</div>
+        </div>
+
+        <h3 style="margin-top: 18px;">핵심 요청-응답 제어 흐름</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 960 215" width="100%" height="auto" role="img" aria-label="로그인 및 내 정보 조회 요청 흐름도">
+            <defs>
+              <marker id="arr1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#94a3b8" />
+              </marker>
+              <marker id="arrGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#22c55e" />
+              </marker>
+              <marker id="arrRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171" />
+              </marker>
+            </defs>
+
+            <!-- Flow 1: Login -->
+            <text x="16" y="22" fill="#38bdf8" font-size="12" font-weight="700" font-family="monospace">FLOW A · POST /api/v1/auth/login (permitAll)</text>
+            <rect x="16" y="34" width="150" height="54" rx="8" fill="#1e293b" stroke="#475569" />
+            <text x="28" y="56" fill="#fff" font-size="11.5" font-weight="700">AuthController</text>
+            <text x="28" y="74" fill="#94a3b8" font-size="10.5">@NotBlank 2차 방어</text>
+
+            <line x1="166" y1="61" x2="196" y2="61" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#arr1)" />
+
+            <rect x="198" y="34" width="215" height="54" rx="8" fill="#1e293b" stroke="#38bdf8" />
+            <text x="210" y="56" fill="#fff" font-size="11.5" font-weight="700">AuthService.login()</text>
+            <text x="210" y="74" fill="#94a3b8" font-size="10.5">Email 정규화 → DB 조회 → BCrypt</text>
+
+            <line x1="413" y1="50" x2="458" y2="50" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrGreen)" />
+            <rect x="460" y="30" width="235" height="36" rx="7" fill="rgba(34,197,94,0.12)" stroke="#22c55e" />
+            <text x="472" y="52" fill="#bbf7d0" font-size="11">일치 → 200 OK (Bearer JWT, 1800s)</text>
+
+            <line x1="413" y1="74" x2="458" y2="74" stroke="#f87171" stroke-width="1.8" marker-end="url(#arrRed)" />
+            <rect x="460" y="72" width="480" height="32" rx="7" fill="rgba(248,113,113,0.12)" stroke="#f87171" />
+            <text x="472" y="92" fill="#fecaca" font-size="11">형식 오류 / 미존재 이메일 / 비밀번호 불일치 → 동일 401 INVALID_CREDENTIALS</text>
+
+            <!-- Flow 2: Me -->
+            <text x="16" y="132" fill="#c084fc" font-size="12" font-weight="700" font-family="monospace">FLOW B · GET /api/v1/members/me (authenticated)</text>
+            <rect x="16" y="144" width="205" height="56" rx="8" fill="#1e293b" stroke="#c084fc" />
+            <text x="28" y="166" fill="#fff" font-size="11.5" font-weight="700">JwtAuthenticationFilter</text>
+            <text x="28" y="184" fill="#94a3b8" font-size="10.5">Bearer 파싱 → 서명·만료 검증</text>
+
+            <line x1="221" y1="172" x2="253" y2="172" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrGreen)" />
+
+            <rect x="255" y="144" width="225" height="56" rx="8" fill="#1e293b" stroke="#38bdf8" />
+            <text x="267" y="166" fill="#fff" font-size="11.5" font-weight="700">MemberController.getMe()</text>
+            <text x="267" y="184" fill="#94a3b8" font-size="10.5">@AuthenticationPrincipal Long</text>
+
+            <line x1="480" y1="172" x2="512" y2="172" stroke="#94a3b8" stroke-width="1.8" marker-end="url(#arr1)" />
+
+            <rect x="514" y="144" width="200" height="56" rx="8" fill="#1e293b" stroke="#38bdf8" />
+            <text x="526" y="166" fill="#fff" font-size="11.5" font-weight="700">MemberService.findById()</text>
+            <text x="526" y="184" fill="#94a3b8" font-size="10.5">readOnly 조회 → MemberResult</text>
+
+            <line x1="714" y1="158" x2="744" y2="158" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrGreen)" />
+            <rect x="746" y="141" width="194" height="28" rx="6" fill="rgba(34,197,94,0.12)" stroke="#22c55e" />
+            <text x="756" y="159" fill="#bbf7d0" font-size="10.8">200 OK (id, email, nickname)</text>
+
+            <line x1="714" y1="186" x2="744" y2="186" stroke="#f87171" stroke-width="1.8" marker-end="url(#arrRed)" />
+            <rect x="746" y="173" width="194" height="28" rx="6" fill="rgba(248,113,113,0.12)" stroke="#f87171" />
+            <text x="756" y="191" fill="#fecaca" font-size="10.8">미존재 → 404 MEMBER_NOT_FOUND</text>
+          </svg>
+          <div class="diagram-caption">그림 2. 로그인(FLOW A)과 보호된 내 정보 조회(FLOW B)의 정상·예외 분기 흐름</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: WALKTHROUGH -->
+    <section id="walkthrough">
+      <div class="section-header">
+        <span class="step-num">SECTION 3</span>
+        <h2>해설 (Walkthrough)</h2>
+      </div>
+
+      <!-- Walk 1 -->
+      <div class="card walk-block" id="walk-1">
+        <h3>3.1 로그인 에러 코드와 인증 유스케이스 (<code>AuthErrorCode</code> · <code>AuthService</code> · <code>LoginResult</code>)</h3>
+        <p>
+          <code>AuthErrorCode</code>에 <code>INVALID_CREDENTIALS</code>를 추가하고, <code>AuthService.login()</code>이 모든 자격 증명 실패를 이 단일 예외로 변환하도록 구현했습니다.
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/domain/AuthErrorCode.java</span>
+            <span>+1 / -0</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-ctx"> public enum AuthErrorCode {</span>
+            <span class="diff-line diff-ctx">     AUTHENTICATION_REQUIRED(ErrorCategory.UNAUTHORIZED, "인증이 필요합니다."),</span>
+            <span class="diff-line diff-add">+    INVALID_CREDENTIALS(ErrorCategory.UNAUTHORIZED, "이메일 또는 비밀번호가 일치하지 않습니다."),</span>
+            <span class="diff-line diff-ctx">     INVALID_TOKEN(ErrorCategory.UNAUTHORIZED, "유효하지 않은 액세스 토큰입니다."),</span>
+            <span class="diff-line diff-ctx">     EXPIRED_TOKEN(ErrorCategory.UNAUTHORIZED, "만료된 액세스 토큰입니다.");</span>
+          </div>
+        </div>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/application/AuthService.java (신규)</span>
+            <span>+47</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+    @Transactional(readOnly = true)</span>
+            <span class="diff-line diff-add">+    public LoginResult login(String rawEmail, String rawPassword) {</span>
+            <span class="diff-line diff-add">+        if (rawPassword == null || rawPassword.isBlank()) {</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.INVALID_CREDENTIALS);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        Email email = parseEmailOrReject(rawEmail);</span>
+            <span class="diff-line diff-add">+        Member member =</span>
+            <span class="diff-line diff-add">+                memberRepository</span>
+            <span class="diff-line diff-add">+                        .findByEmail(email)</span>
+            <span class="diff-line diff-add">+                        .orElseThrow(() -&gt; new AuthException(AuthErrorCode.INVALID_CREDENTIALS));</span>
+            <span class="diff-line diff-add">+        if (!passwordEncoder.matches(rawPassword, member.getPasswordHash().value())) {</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.INVALID_CREDENTIALS);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        String accessToken = jwtTokenProvider.createAccessToken(member.getId());</span>
+            <span class="diff-line diff-add">+        return LoginResult.bearer(accessToken, jwtTokenProvider.getAccessTokenExpirationSeconds());</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    private static Email parseEmailOrReject(String rawEmail) {</span>
+            <span class="diff-line diff-add">+        try {</span>
+            <span class="diff-line diff-add">+            return new Email(rawEmail);</span>
+            <span class="diff-line diff-add">+        } catch (MemberDomainException exception) {</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.INVALID_CREDENTIALS, exception);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+    }</span>
+          </div>
+        </div>
+
+        <ul class="clean">
+          <li><code>new Email(rawEmail)</code>을 재사용하므로 대문자·앞뒤 공백이 포함된 로그인 이메일도 가입 시와 동일한 <code>R3</code> 규칙으로 정규화됩니다(<code>AC12</code>).</li>
+          <li><code>@Transactional(readOnly = true)</code>를 선언해 로그인 조회 경로에서 불필요한 JPA 더티 체킹 비용을 제거합니다.</li>
+          <li><code>LoginResult.toString()</code>은 <code>accessToken=****</code>로 마스킹하여 로그에 서명된 JWT가 남지 않도록 차단합니다(<code>R9</code>).</li>
+        </ul>
+
+        <div class="callout security">
+          <span class="callout-title">보안 포인트 · 계정 열거(Account Enumeration) 차단</span>
+          이메일 형식 오류(<code>MemberDomainException</code>), 미존재 이메일(<code>Optional.empty()</code>), 비밀번호 불일치(<code>!passwordEncoder.matches(...)</code>)가 모두 동일한 <code>401 Unauthorized</code> + <code>INVALID_CREDENTIALS</code> + <code>"이메일 또는 비밀번호가 일치하지 않습니다."</code> 응답을 반환합니다(<code>AC15</code>).
+        </div>
+      </div>
+
+      <!-- Walk 2 -->
+      <div class="card walk-block" id="walk-2">
+        <h3>3.2 로그인 웹 계층 (<code>LoginRequest</code> · <code>LoginResponse</code> · <code>AuthController</code>)</h3>
+        <p>
+          웹 경계에서는 필수 값 누락만 <code>@NotBlank</code>로 차단하고, 자격 증명 검증 책임은 <code>AuthService</code>에 위임합니다.
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/web/request/LoginRequest.java (신규)</span>
+            <span>+13</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+public record LoginRequest(</span>
+            <span class="diff-line diff-add">+        @NotBlank(message = "이메일은 비어 있을 수 없습니다.") String email,</span>
+            <span class="diff-line diff-add">+        @NotBlank(message = "원문 비밀번호는 비어 있을 수 없습니다.") String rawPassword) {</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    @Override</span>
+            <span class="diff-line diff-add">+    public String toString() {</span>
+            <span class="diff-line diff-add">+        return "LoginRequest[email=" + email + ", rawPassword=****]";</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+}</span>
+          </div>
+        </div>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/web/AuthController.java (신규)</span>
+            <span>+27</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+@RestController</span>
+            <span class="diff-line diff-add">+@RequestMapping("/api/v1/auth")</span>
+            <span class="diff-line diff-add">+@RequiredArgsConstructor</span>
+            <span class="diff-line diff-add">+public class AuthController {</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    private final AuthService authService;</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    @PostMapping("/login")</span>
+            <span class="diff-line diff-add">+    public ResponseEntity&lt;LoginResponse&gt; login(@Valid @RequestBody LoginRequest request) {</span>
+            <span class="diff-line diff-add">+        LoginResult result = authService.login(request.email(), request.rawPassword());</span>
+            <span class="diff-line diff-add">+        return ResponseEntity.ok(LoginResponse.from(result));</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+}</span>
+          </div>
+        </div>
+
+        <div class="callout tradeoff">
+          <span class="callout-title">설계 트레이드오프 · 로그인에 가입용 비밀번호 규칙을 걸지 않은 이유</span>
+          <code>RegisterMemberRequest</code>와 달리 <code>LoginRequest</code>에는 <code>@Size(min = 8, max = 72)</code>나 <code>RawPassword</code> 값 객체를 적용하지 않았습니다. 로그인 시 짧은 오타 비밀번호(예: <code>"wrong"</code>)에 <code>400 Bad Request</code>를 반환하면 미등록 이메일(<code>401</code>)과 응답이 달라져 <code>AC14</code>·<code>AC15</code>를 위반하고, 향후 비밀번호 정책이 강화될 때 기존 회원의 로그인 호환성도 깨질 수 있기 때문입니다.
+        </div>
+      </div>
+
+      <!-- Walk 3 -->
+      <div class="card walk-block" id="walk-3">
+        <h3>3.3 내 정보 조회 서비스 및 에러 코드 (<code>MemberErrorCode</code> · <code>MemberService</code>)</h3>
+        <p>
+          인증된 회원의 식별자(<code>memberId</code>)로 공개 프로필(<code>id</code>, <code>email</code>, <code>nickname</code>)만 조회하는 읽기 전용 유스케이스를 추가했습니다.
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/member/domain/MemberErrorCode.java</span>
+            <span>+2 / -1</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-ctx">     DUPLICATE_EMAIL(ErrorCategory.CONFLICT, "이미 등록된 이메일입니다."),</span>
+            <span class="diff-line diff-del">-    DUPLICATE_NICKNAME(ErrorCategory.CONFLICT, "이미 등록된 닉네임입니다.");</span>
+            <span class="diff-line diff-add">+    DUPLICATE_NICKNAME(ErrorCategory.CONFLICT, "이미 등록된 닉네임입니다."),</span>
+            <span class="diff-line diff-add">+    MEMBER_NOT_FOUND(ErrorCategory.NOT_FOUND, "회원을 찾을 수 없습니다.");</span>
+          </div>
+        </div>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/member/application/MemberService.java</span>
+            <span>+13 / -0</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+    @Transactional(readOnly = true)</span>
+            <span class="diff-line diff-add">+    public MemberResult findById(Long memberId) {</span>
+            <span class="diff-line diff-add">+        if (memberId == null) {</span>
+            <span class="diff-line diff-add">+            throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        Member member =</span>
+            <span class="diff-line diff-add">+                memberRepository</span>
+            <span class="diff-line diff-add">+                        .findById(memberId)</span>
+            <span class="diff-line diff-add">+                        .orElseThrow(</span>
+            <span class="diff-line diff-add">+                                () -&gt; new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND));</span>
+            <span class="diff-line diff-add">+        return MemberResult.from(member);</span>
+            <span class="diff-line diff-add">+    }</span>
+          </div>
+        </div>
+
+        <div class="callout edge">
+          <span class="callout-title">엣지 케이스 · 유효한 JWT지만 DB에서 회원이 삭제된 경우</span>
+          Stateless JWT(<code>ADR-0001</code>)에서는 토큰 만료(1,800초) 전 회원이 탈퇴·삭제될 수 있습니다. 필터는 서명 검증에 성공해 <code>memberId</code>를 전달하지만, <code>MemberService.findById()</code>가 <code>MEMBER_NOT_FOUND</code>를 발생시키고 <code>GlobalExceptionHandler</code>가 <code>ErrorCategory.NOT_FOUND</code>를 HTTP <code>404 Not Found</code> 표준 JSON으로 변환합니다.
+        </div>
+      </div>
+
+      <!-- Walk 4 -->
+      <div class="card walk-block" id="walk-4">
+        <h3>3.4 내 정보 조회 컨트롤러와 단방향 아키텍처 경계 (<code>MemberController</code>)</h3>
+        <p>
+          <code>MemberController</code>에 <code>GET /api/v1/members/me</code>를 추가하고, 인증 필터가 <code>SecurityContext</code>에 저장한 <code>Long memberId</code>를 <code>@AuthenticationPrincipal</code>로 수신합니다.
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/member/web/MemberController.java</span>
+            <span>+8 / -0</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-ctx"> import org.springframework.http.HttpStatus;</span>
+            <span class="diff-line diff-ctx"> import org.springframework.http.ResponseEntity;</span>
+            <span class="diff-line diff-add">+import org.springframework.security.core.annotation.AuthenticationPrincipal;</span>
+            <span class="diff-line diff-add">+import org.springframework.web.bind.annotation.GetMapping;</span>
+            <span class="diff-line diff-ctx"> import org.springframework.web.bind.annotation.PostMapping;</span>
+            <span class="diff-line diff-hunk">@@ -27,4 +29,10 @@ public class MemberController {</span>
+            <span class="diff-line diff-ctx">         return ResponseEntity.status(HttpStatus.CREATED).body(MemberResponse.from(result));</span>
+            <span class="diff-line diff-ctx">     }</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    @GetMapping("/me")</span>
+            <span class="diff-line diff-add">+    public ResponseEntity&lt;MemberResponse&gt; getMe(@AuthenticationPrincipal Long memberId) {</span>
+            <span class="diff-line diff-add">+        MemberResult result = memberService.findById(memberId);</span>
+            <span class="diff-line diff-add">+        return ResponseEntity.ok(MemberResponse.from(result));</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-ctx"> }</span>
+          </div>
+        </div>
+
+        <div class="callout arch">
+          <span class="callout-title">아키텍처 경계 · 왜 <code>JwtTokenProvider</code>를 직접 주입하지 않았는가?</span>
+          <code>com.blog.auth.application.AuthService</code>가 이미 <code>com.blog.member</code>를 참조합니다. 만약 <code>com.blog.member.web.MemberController</code>가 <code>com.blog.auth.infrastructure.JwtTokenProvider</code>를 직접 주입하면 <code>auth ↔ member</code> 순환 의존이 발생해 ArchUnit의 <code>NO_PACKAGE_CYCLES</code> 테스트가 즉시 실패합니다. Spring Security의 <code>@AuthenticationPrincipal</code>을 경계로 삼아 단방향 의존을 유지했습니다.
+        </div>
+      </div>
+
+      <!-- Walk 5 -->
+      <div class="card walk-block" id="walk-5">
+        <h3>3.5 다층 테스트 전략과 품질 게이트 검증 (단위 · 통합 · E2E · PITest)</h3>
+        <p>
+          신규 테스트 5개 파일(<code>+697줄</code>)로 정상 경로, 예외 경로, 무세션 정책, 변이 탐지력까지 계층별로 검증했습니다.
+        </p>
+        <ul class="clean">
+          <li><strong><code>AuthServiceTest</code> (+145)</strong>: <code>JwtTokenProvider</code>를 목(Mock) 대신 실제 인스턴스로 생성해 발급된 토큰에서 <code>memberId</code>가 실제로 복원되는지 검증했습니다.</li>
+          <li><strong><code>AuthApiTest</code> (+208)</strong>: 미등록 이메일과 불일치 비밀번호 응답 JSON의 <code>code</code>·<code>message</code>가 문자열 단위로 완전히 동일한지 대조(<code>AC15</code>)하고, <code>LoginRequest</code>·<code>LoginResponse</code>의 <code>toString()</code> 마스킹도 검증했습니다.</li>
+          <li><strong><code>MemberMeApiTest</code> (+183)</strong>: 가입 API 테스트(<code>MemberApiTest</code>)와 파일을 분리해 PMD <code>TooManyMethods</code>를 예방하고, 만료 토큰 테스트는 <code>JwtTokenProvider.withClock</code>의 패키지 가시성을 열지 않고 테스트에서 동일 비밀키로 만료 JWT를 생성해 캡슐화를 유지했습니다.</li>
+          <li><strong><code>MemberAuthFlowE2ETest</code> (+113)</strong>: 가입 → 로그인 → 내 정보 조회까지 전 구간에서 <code>Set-Cookie</code> 헤더 미존재, <code>JSESSIONID</code> 미존재, <code>request.getSession(false) == null</code>을 3중 검증했습니다(<code>AC20</code>).</li>
+          <li><strong>검증 게이트 통과</strong>: <code>./gradlew spotlessApply check</code> (Spotless, Checkstyle 경고 0건, PMD 위반 0건, SpotBugs 결함 0건, ArchUnit 5건, 18개 테스트 클래스 통과) 및 <code>./gradlew pitest</code> 라인 커버리지 <code>238/238 (100%)</code>, 변이 탐지 <code>86/88 (98%)</code>(신규 코드 <code>100%</code> 탐지).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SECTION 4: QUIZ & PR GATE -->
+    <section id="quiz">
+      <div class="section-header">
+        <span class="step-num">SECTION 4</span>
+        <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+      </div>
+
+      <div class="card">
+        <p>
+          PR을 승인·머지하기 전 핵심 변경 내용을 스스로 설명할 수 있는지 <strong>5문제</strong>로 점검합니다.
+          <strong>5문제 중 4문제 이상(80% 이상)</strong> 정답 시 <strong>PASS</strong>, <strong>3문제 이하</strong> 시 <strong>HOLD(복습 필요)</strong> 판정이 표시됩니다.
+        </p>
+      </div>
+
+      <div id="quiz-container"></div>
+
+      <div class="gate-controls">
+        <button type="button" class="btn-primary" id="grade-all-btn">전체 채점 및 PR 게이트 판정</button>
+        <button type="button" class="btn-secondary" id="reset-quiz-btn">퀴즈 초기화</button>
+      </div>
+
+      <div class="gate-banner" id="gate-banner" role="status" aria-live="polite">
+        <div class="gate-title" id="gate-title"></div>
+        <p id="gate-desc" style="margin: 0;"></p>
+        <ul class="review-list" id="gate-review-list"></ul>
+      </div>
+    </section>
+
+    <footer>
+      blog-system · Generated by explain-diff skill (Offline Standalone HTML) · 2026-12-10
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const QUESTIONS = [
+        {
+          id: 1,
+          perspective: "관점 1 · 변경 목적 및 맥락 이해",
+          question: "AC15(가입된 이메일 존재 여부 비노출)를 충족하기 위해 AuthService.login()은 '미등록 이메일', '형식이 잘못된 이메일', '원문 비밀번호 불일치' 상황을 각각 어떻게 처리하는가?",
+          options: [
+            "미등록 이메일은 404 MEMBER_NOT_FOUND, 비밀번호 불일치는 401 INVALID_CREDENTIALS, 이메일 형식 오류는 400 INVALID_EMAIL을 반환한다.",
+            "세 경우 모두 동일한 401 Unauthorized 상태 코드, INVALID_CREDENTIALS 코드, 동일한 에러 메시지를 반환한다.",
+            "미등록 이메일과 이메일 형식 오류는 400 Bad Request로 묶고, 비밀번호 불일치만 401 Unauthorized를 반환한다.",
+            "세 경우 모두 200 OK를 반환하되 응답 본문의 accessToken 필드를 null로 설정한다."
+          ],
+          answer: 1,
+          explanation: "AuthService.login()은 parseEmailOrReject()로 MemberDomainException을 잡고, findByEmail() 빈 결과와 passwordEncoder.matches() 실패까지 모두 AuthException(AuthErrorCode.INVALID_CREDENTIALS) 하나로 통일해 계정 열거 공격을 차단합니다.",
+          refId: "walk-1",
+          refLabel: "3.1 로그인 에러 코드와 인증 유스케이스"
+        },
+        {
+          id: 2,
+          perspective: "관점 2 · 핵심 로직 및 데이터 흐름 추적",
+          question: "유효한 'Authorization: Bearer <AccessToken>' 헤더로 GET /api/v1/members/me를 요청했을 때, 회원 식별자(memberId)가 MemberController.getMe()까지 전달되는 정확한 경로는?",
+          options: [
+            "MemberController가 Authorization 헤더 문자열을 직접 파싱해 JwtTokenProvider.extractMemberId()를 호출한다.",
+            "HTTP 세션(JSESSIONID)에 저장된 memberId 속성을 @SessionAttribute로 꺼내 전달한다.",
+            "JwtAuthenticationFilter가 서명·만료를 검증해 추출한 Long memberId를 SecurityContext의 인증 주체(principal)로 저장하고, MemberController가 @AuthenticationPrincipal Long memberId로 주입받는다.",
+            "GlobalExceptionHandler가 요청 전처리를 수행해 ThreadLocal에 이메일을 저장하고, MemberController가 이메일로 회원을 재조회한다."
+          ],
+          answer: 2,
+          explanation: "JwtAuthenticationFilter가 Bearer 토큰을 검증한 뒤 UsernamePasswordAuthenticationToken.authenticated(memberId, null, emptyList)를 SecurityContext에 설정하며, MemberController.getMe()는 @AuthenticationPrincipal Long memberId로 이를 받아 MemberService.findById(memberId)에 전달합니다.",
+          refId: "walk-4",
+          refLabel: "3.4 내 정보 조회 컨트롤러와 단방향 아키텍처 경계"
+        },
+        {
+          id: 3,
+          perspective: "관점 3 · 엣지 케이스 및 예외 처리 동작",
+          question: "서명과 만료 시각이 모두 유효한 액세스 토큰으로 GET /api/v1/members/me를 요청했지만, 해당 memberId의 회원이 DB에서 이미 삭제된 상태라면 시스템은 어떤 응답을 반환하는가?",
+          options: [
+            "JwtAuthenticationFilter가 토큰을 무효화하고 401 INVALID_TOKEN을 반환한다.",
+            "MemberService.findById()가 MemberDomainException(MEMBER_NOT_FOUND)을 발생시키고, GlobalExceptionHandler가 HTTP 404 Not Found와 MEMBER_NOT_FOUND 표준 오류 JSON을 반환한다.",
+            "MemberResponse의 모든 필드를 null로 채워 HTTP 200 OK를 반환한다.",
+            "NullPointerException이 발생해 HTTP 500 INTERNAL_SERVER_ERROR를 반환한다."
+          ],
+          answer: 1,
+          explanation: "Stateless JWT 필터는 DB를 조회하지 않고 서명·만료만 검증하므로 요청이 컨트롤러까지 도달합니다. 이후 MemberService.findById()가 memberRepository.findById() 빈 결과를 MemberErrorCode.MEMBER_NOT_FOUND(ErrorCategory.NOT_FOUND)로 변환하여 404 표준 JSON을 반환합니다.",
+          refId: "walk-3",
+          refLabel: "3.3 내 정보 조회 서비스 및 에러 코드"
+        },
+        {
+          id: 4,
+          perspective: "관점 4 · 설계 선택 근거 및 트레이드오프",
+          question: "LoginRequest DTO가 RegisterMemberRequest와 달리 원문 비밀번호에 @Size(min = 8, max = 72)나 RawPassword 값 객체 검증을 적용하지 않고 @NotBlank만 둔 가장 핵심적인 이유는?",
+          options: [
+            "Bean Validation의 @Size 애노테이션은 로그인 POST 요청에서 동작하지 않기 때문이다.",
+            "로그인 시 짧은 오타 비밀번호에 400 Bad Request가 반환되면 미등록 이메일(401)과 응답이 달라져 AC14·AC15를 위반하고, 향후 비밀번호 정책 변경 시 기존 회원 호환성도 해칠 수 있기 때문이다.",
+            "BCryptPasswordEncoder가 8자 미만의 문자열은 자동으로 예외를 발생시키기 때문이다.",
+            "LoginRequest가 Java record여서 @Size 애노테이션을 붙일 수 없기 때문이다."
+          ],
+          answer: 1,
+          explanation: "가입 규칙(R5, R6)은 신규 회원 가입 시에만 적용해야 합니다. 로그인에서 오타로 짧은 비밀번호를 입력했을 때 400 대신 401 INVALID_CREDENTIALS를 반환해야 미등록 이메일과 동일한 응답을 유지할 수 있습니다.",
+          refId: "walk-2",
+          refLabel: "3.2 로그인 웹 계층"
+        },
+        {
+          id: 5,
+          perspective: "관점 5 · 회귀 위험 및 변경 파급 범위",
+          question: "만약 MemberController에서 내 정보 조회를 구현할 때 @AuthenticationPrincipal 대신 com.blog.auth.infrastructure.JwtTokenProvider를 직접 주입했다면, 어떤 자동 검증 게이트가 즉시 실패하는가?",
+          options: [
+            "Spotless 포맷 검사(spotlessCheck)",
+            "ArchUnit의 NO_PACKAGE_CYCLES 규칙 (com.blog.auth ↔ com.blog.member 최상위 패키지 슬라이스 간 순환 의존)",
+            "Checkstyle의 LineLength 규칙",
+            "SpotBugs의 바이트코드 널 역참조 검사"
+          ],
+          answer: 1,
+          explanation: "AuthService(com.blog.auth)가 이미 Member·Email·MemberRepository(com.blog.member)에 의존하고 있으므로, MemberController(com.blog.member)가 com.blog.auth를 참조하면 양방향 순환 의존이 생겨 ArchitectureTest.NO_PACKAGE_CYCLES가 즉시 실패합니다.",
+          refId: "walk-4",
+          refLabel: "3.4 내 정보 조회 컨트롤러와 단방향 아키텍처 경계"
+        }
+      ];
+
+      const state = {};
+      const container = document.getElementById("quiz-container");
+      const progressPill = document.getElementById("quiz-progress");
+      const gateBanner = document.getElementById("gate-banner");
+      const gateTitle = document.getElementById("gate-title");
+      const gateDesc = document.getElementById("gate-desc");
+      const gateReviewList = document.getElementById("gate-review-list");
+
+      function renderQuiz() {
+        container.innerHTML = "";
+        QUESTIONS.forEach((q) => {
+          const card = document.createElement("div");
+          card.className = "quiz-card";
+          card.id = "quiz-q-" + q.id;
+
+          const optionsHtml = q.options
+            .map((opt, idx) => {
+              return (
+                '<label class="option-label" data-q="' + q.id + '" data-opt="' + idx + '">' +
+                  '<input type="radio" name="q-' + q.id + '" value="' + idx + '" />' +
+                  '<span>' + escapeHtml(opt) + '</span>' +
+                '</label>'
+              );
+            })
+            .join("");
+
+          card.innerHTML =
+            '<div class="quiz-meta">' +
+              '<span class="quiz-tag">Q' + q.id + ' / 5 · ' + escapeHtml(q.perspective) + '</span>' +
+            '</div>' +
+            '<p class="quiz-question">' + escapeHtml(q.question) + '</p>' +
+            '<div class="options">' + optionsHtml + '</div>' +
+            '<div class="quiz-actions">' +
+              '<button type="button" class="btn-secondary check-one-btn" data-q="' + q.id + '">이 문제 채점</button>' +
+            '</div>' +
+            '<div class="feedback" id="fb-' + q.id + '"></div>';
+
+          container.appendChild(card);
+        });
+
+        document.querySelectorAll(".check-one-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const qId = Number(btn.getAttribute("data-q"));
+            gradeQuestion(qId);
+            updateProgressAndGate(false);
+          });
+        });
+      }
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function gradeQuestion(qId) {
+        const q = QUESTIONS.find((item) => item.id === qId);
+        const selected = document.querySelector('input[name="q-' + qId + '"]:checked');
+        const card = document.getElementById("quiz-q-" + qId);
+        const fb = document.getElementById("fb-" + qId);
+        const labels = card.querySelectorAll(".option-label");
+
+        labels.forEach((lbl) => lbl.classList.remove("opt-right", "opt-wrong"));
+        card.classList.remove("correct", "incorrect");
+
+        if (!selected) {
+          fb.className = "feedback show ng";
+          fb.innerHTML = "<strong>선택 필요:</strong> 보기를 하나 선택한 뒤 채점해 주세요.";
+          delete state[qId];
+          return false;
+        }
+
+        const chosen = Number(selected.value);
+        const isCorrect = chosen === q.answer;
+        state[qId] = isCorrect;
+
+        labels[q.answer].classList.add("opt-right");
+        if (!isCorrect) {
+          labels[chosen].classList.add("opt-wrong");
+        }
+        card.classList.add(isCorrect ? "correct" : "incorrect");
+
+        fb.className = "feedback show " + (isCorrect ? "ok" : "ng");
+        fb.innerHTML =
+          '<strong>' + (isCorrect ? "정답입니다!" : "오답입니다.") + '</strong> ' +
+          escapeHtml(q.explanation) +
+          '<br /><a class="jump-link" href="#' + q.refId + '">관련 해설 섹션으로 이동: ' + escapeHtml(q.refLabel) + ' →</a>';
+        return true;
+      }
+
+      function updateProgressAndGate(forceShowBanner) {
+        const answeredCount = Object.keys(state).length;
+        const correctCount = Object.values(state).filter(Boolean).length;
+        progressPill.textContent = "퀴즈 " + answeredCount + "/5 (" + correctCount + " 정답)";
+
+        if (answeredCount === QUESTIONS.length || forceShowBanner) {
+          const passed = answeredCount === QUESTIONS.length && correctCount >= 4;
+          const pct = Math.round((correctCount / QUESTIONS.length) * 100);
+          gateBanner.className = "gate-banner show " + (passed ? "pass" : "hold");
+
+          if (passed) {
+            gateTitle.textContent = "PASS — PR 승인 준비 완료 (" + correctCount + "/5, " + pct + "%)";
+            gateDesc.textContent =
+              "핵심 변경 맥락, 제어 흐름, 엣지 케이스, 설계 트레이드오프, 아키텍처 파급 범위를 충분히 이해했습니다. 커밋 및 PR을 진행해도 좋습니다.";
+            gateReviewList.innerHTML = "";
+          } else {
+            gateTitle.textContent = "HOLD — 복습 필요 (" + correctCount + "/5, " + pct + "%)";
+            gateDesc.textContent =
+              "PR 게이트 통과 기준(5문제 중 4문제 이상, 80%+)에 미달했습니다. 아래 항목의 해설 섹션을 복습한 뒤 다시 도전해 주세요.";
+            gateReviewList.innerHTML = "";
+            QUESTIONS.forEach((q) => {
+              if (state[q.id] !== true) {
+                const li = document.createElement("li");
+                const statusText = state[q.id] === false ? "오답" : "미응답";
+                li.innerHTML =
+                  "<strong>Q" + q.id + " (" + statusText + "):</strong> " +
+                  escapeHtml(q.perspective) +
+                  ' — <a href="#' + q.refId + '">' + escapeHtml(q.refLabel) + " 복습하기 →</a>";
+                gateReviewList.appendChild(li);
+              }
+            });
+          }
+        }
+      }
+
+      document.getElementById("grade-all-btn").addEventListener("click", () => {
+        QUESTIONS.forEach((q) => gradeQuestion(q.id));
+        updateProgressAndGate(true);
+        gateBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+
+      document.getElementById("reset-quiz-btn").addEventListener("click", () => {
+        Object.keys(state).forEach((k) => delete state[k]);
+        gateBanner.className = "gate-banner";
+        progressPill.textContent = "퀴즈 0/5";
+        renderQuiz();
+      });
+
+      // Scroll reading progress bar
+      const readBar = document.getElementById("read-progress");
+      window.addEventListener("scroll", () => {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - doc.clientHeight;
+        const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+        readBar.style.width = pct + "%";
+      });
+
+      renderQuiz();
+    })();
+  </script>
+</body>
+</html>

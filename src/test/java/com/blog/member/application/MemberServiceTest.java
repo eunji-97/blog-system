@@ -15,6 +15,7 @@ import com.blog.member.domain.MemberErrorCode;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
 import com.blog.member.infrastructure.MemberRepository;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class MemberServiceTest {
@@ -114,5 +116,51 @@ class MemberServiceTest {
 
         verify(memberRepository, never()).existsByEmail(any());
         verify(memberRepository, never()).save(any());
+    }
+
+    @Test
+    void findsMemberByIdAndReturnsPublicProfileWithoutPassword() {
+        Member member =
+                Member.register(
+                        new Email("member@blog.com"),
+                        new PasswordHash(ENCODED_HASH),
+                        new Nickname("블로거1"));
+        ReflectionTestUtils.setField(member, "id", 15L);
+        given(memberRepository.findById(15L)).willReturn(Optional.of(member));
+
+        MemberResult result = memberService.findById(15L);
+
+        assertThat(result.id()).isEqualTo(15L);
+        assertThat(result.email()).isEqualTo("member@blog.com");
+        assertThat(result.nickname()).isEqualTo("블로거1");
+    }
+
+    @Test
+    void rejectsLookupWhenMemberDoesNotExist() {
+        given(memberRepository.findById(999L)).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> memberService.findById(999L))
+                .isInstanceOf(MemberDomainException.class)
+                .satisfies(exception -> {
+                    MemberDomainException domainException = (MemberDomainException) exception;
+                    assertThat(domainException.getErrorCode())
+                            .isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND);
+                    assertThat(domainException.getCategory()).isEqualTo(ErrorCategory.NOT_FOUND);
+                    assertThat(domainException.getMessage()).isEqualTo("회원을 찾을 수 없습니다.");
+                });
+    }
+
+    @Test
+    void rejectsLookupWhenMemberIdIsNullWithoutQueryingRepository() {
+        assertThatThrownBy(() -> memberService.findById(null))
+                .isInstanceOf(MemberDomainException.class)
+                .satisfies(exception -> {
+                    MemberDomainException domainException = (MemberDomainException) exception;
+                    assertThat(domainException.getErrorCode())
+                            .isEqualTo(MemberErrorCode.MEMBER_NOT_FOUND);
+                    assertThat(domainException.getCategory()).isEqualTo(ErrorCategory.NOT_FOUND);
+                });
+
+        verify(memberRepository, never()).findById(any());
     }
 }
