@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -17,6 +18,8 @@ import com.blog.auth.web.request.LoginRequest;
 import com.blog.auth.web.request.LogoutRequest;
 import com.blog.auth.web.request.RefreshTokenRequest;
 import com.blog.member.infrastructure.MemberRepository;
+import com.blog.member.web.request.ChangeNicknameRequest;
+import com.blog.member.web.request.ChangePasswordRequest;
 import com.blog.member.web.request.RegisterMemberRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -131,6 +134,90 @@ class MemberAuthFlowE2ETest {
         assertThat(logoutResult.getRequest().getSession(false)).isNull();
 
         assertRefreshRejectedStateless(refreshToken3, AuthErrorCode.REUSED_REFRESH_TOKEN);
+    }
+
+    @Test
+    void completesMultiDeviceProfileAndPasswordUpdateFlowWithoutSession() throws Exception {
+        String oldPassword = "OldPassword1!";
+        String newPassword = "NewPassword2@";
+        long memberId = registerStateless("profile@blog.com", oldPassword, "초기닉네임1");
+
+        JsonNode deviceALogin = loginStateless("profile@blog.com", oldPassword);
+        JsonNode deviceBLogin = loginStateless("profile@blog.com", oldPassword);
+        String deviceAAccess = deviceALogin.get("accessToken").asString();
+        String deviceARefresh = deviceALogin.get("refreshToken").asString();
+        String deviceBRefresh = deviceBLogin.get("refreshToken").asString();
+
+        MvcResult nicknameResult =
+                mockMvc.perform(
+                                patch("/api/v1/members/me/nickname")
+                                        .header(
+                                                HttpHeaders.AUTHORIZATION,
+                                                "Bearer " + deviceAAccess)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new ChangeNicknameRequest("변경닉네임2"))))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.id").value(memberId))
+                        .andExpect(jsonPath("$.email").value("profile@blog.com"))
+                        .andExpect(jsonPath("$.nickname").value("변경닉네임2"))
+                        .andExpect(jsonPath("$.rawPassword").doesNotExist())
+                        .andExpect(jsonPath("$.passwordHash").doesNotExist())
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(nicknameResult.getRequest().getSession(false)).isNull();
+        assertThat(nicknameResult.getResponse().getContentAsString()).doesNotContain(oldPassword);
+
+        assertProfileStateless(
+                "Bearer", deviceAAccess, memberId, "profile@blog.com", "변경닉네임2", oldPassword);
+
+        MvcResult passwordResult =
+                mockMvc.perform(
+                                patch("/api/v1/members/me/password")
+                                        .header(
+                                                HttpHeaders.AUTHORIZATION,
+                                                "Bearer " + deviceAAccess)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new ChangePasswordRequest(
+                                                                oldPassword, newPassword))))
+                        .andExpect(status().isNoContent())
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(passwordResult.getRequest().getSession(false)).isNull();
+
+        assertRefreshRejectedStateless(deviceARefresh, AuthErrorCode.REUSED_REFRESH_TOKEN);
+        assertRefreshRejectedStateless(deviceBRefresh, AuthErrorCode.REUSED_REFRESH_TOKEN);
+
+        MvcResult oldLoginFailure =
+                mockMvc.perform(
+                                post("/api/v1/auth/login")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new LoginRequest(
+                                                                "profile@blog.com", oldPassword))))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(
+                                jsonPath("$.code").value(AuthErrorCode.INVALID_CREDENTIALS.name()))
+                        .andExpect(content().string(not(containsString(oldPassword))))
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(oldLoginFailure.getRequest().getSession(false)).isNull();
+
+        JsonNode newLogin = loginStateless("profile@blog.com", newPassword);
+        assertProfileStateless(
+                "Bearer",
+                newLogin.get("accessToken").asString(),
+                memberId,
+                "profile@blog.com",
+                "변경닉네임2",
+                newPassword);
     }
 
     private long registerStateless(String email, String rawPassword, String nickname)

@@ -89,4 +89,24 @@ class RefreshTokenRepositoryTest {
         assertThat(untouchedFamilyTwo.getTokenFamily()).isEqualTo(familyTwoToken.getTokenFamily());
         assertThat(untouchedFamilyTwo.isRevoked()).isFalse();
     }
+
+    @Test
+    void revokesAllFamiliesForTargetMemberAndLeavesOtherMembersActive() {
+        refreshTokenRepository.saveAndFlush(
+                RefreshToken.issue(1L, HASH_ONE, ISSUED_AT, EXPIRES_AT));
+        refreshTokenRepository.saveAndFlush(
+                RefreshToken.issue(1L, HASH_TWO, ISSUED_AT, EXPIRES_AT));
+        refreshTokenRepository.saveAndFlush(
+                RefreshToken.issue(2L, HASH_THREE, ISSUED_AT, EXPIRES_AT));
+
+        int revokedCount = refreshTokenRepository.revokeAllByMemberId(1L);
+
+        assertThat(revokedCount).isEqualTo(2);
+        assertThat(refreshTokenRepository.findByTokenHash(HASH_ONE).orElseThrow().isRevoked())
+                .isTrue();
+        assertThat(refreshTokenRepository.findByTokenHash(HASH_TWO).orElseThrow().isRevoked())
+                .isTrue();
+        assertThat(refreshTokenRepository.findByTokenHash(HASH_THREE).orElseThrow().isRevoked())
+                .isFalse();
+    }
 }

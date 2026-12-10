@@ -68,4 +68,55 @@ class MemberTest {
                     assertThat(domainException.getMessage()).isNotBlank();
                 });
     }
+
+    @Test
+    void changesNicknameWithValidatedValueObject() {
+        Member member = Member.register(VALID_EMAIL, VALID_PASSWORD_HASH, VALID_NICKNAME);
+        Nickname updatedNickname = new Nickname("새블로거2");
+
+        member.changeNickname(updatedNickname);
+
+        assertThat(member.getNickname()).isEqualTo(updatedNickname);
+    }
+
+    @Test
+    void rejectsNullNicknameWhenChangingNickname() {
+        Member member = Member.register(VALID_EMAIL, VALID_PASSWORD_HASH, VALID_NICKNAME);
+
+        assertThatThrownBy(() -> member.changeNickname(null))
+                .isInstanceOf(MemberDomainException.class)
+                .satisfies(exception -> {
+                    MemberDomainException domainException = (MemberDomainException) exception;
+                    assertThat(domainException.getErrorCode())
+                            .isEqualTo(MemberErrorCode.INVALID_NICKNAME);
+                    assertThat(domainException.getMessage()).isNotBlank();
+                });
+        assertThat(member.getNickname()).isEqualTo(VALID_NICKNAME);
+    }
+
+    @Test
+    void changesPasswordHashWithValidatedValueObject() {
+        Member member = Member.register(VALID_EMAIL, VALID_PASSWORD_HASH, VALID_NICKNAME);
+        PasswordHash updatedHash =
+                new PasswordHash("$2a$10$updatedBcryptHashStringValue1234567890123456789012");
+
+        member.changePassword(updatedHash);
+
+        assertThat(member.getPasswordHash()).isEqualTo(updatedHash);
+    }
+
+    @Test
+    void rejectsNullPasswordHashWhenChangingPassword() {
+        Member member = Member.register(VALID_EMAIL, VALID_PASSWORD_HASH, VALID_NICKNAME);
+
+        assertThatThrownBy(() -> member.changePassword(null))
+                .isInstanceOf(MemberDomainException.class)
+                .satisfies(exception -> {
+                    MemberDomainException domainException = (MemberDomainException) exception;
+                    assertThat(domainException.getErrorCode())
+                            .isEqualTo(MemberErrorCode.INVALID_PASSWORD_HASH);
+                    assertThat(domainException.getMessage()).isNotBlank();
+                });
+        assertThat(member.getPasswordHash()).isEqualTo(VALID_PASSWORD_HASH);
+    }
 }

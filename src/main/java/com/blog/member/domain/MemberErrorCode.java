@@ -15,7 +15,9 @@ public enum MemberErrorCode {
     INVALID_NICKNAME(ErrorCategory.INVALID_INPUT, "닉네임은 완성형 한글과 숫자만 포함해야 합니다."),
     DUPLICATE_EMAIL(ErrorCategory.CONFLICT, "이미 등록된 이메일입니다."),
     DUPLICATE_NICKNAME(ErrorCategory.CONFLICT, "이미 등록된 닉네임입니다."),
-    MEMBER_NOT_FOUND(ErrorCategory.NOT_FOUND, "회원을 찾을 수 없습니다.");
+    MEMBER_NOT_FOUND(ErrorCategory.NOT_FOUND, "회원을 찾을 수 없습니다."),
+    INVALID_CURRENT_PASSWORD(ErrorCategory.INVALID_INPUT, "현재 비밀번호가 일치하지 않습니다."),
+    SAME_AS_CURRENT_PASSWORD(ErrorCategory.INVALID_INPUT, "신규 비밀번호는 현재 비밀번호와 달라야 합니다.");
 
     private final ErrorCategory category;
     private final String defaultMessage;

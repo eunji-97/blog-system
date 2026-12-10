@@ -72,4 +72,18 @@ public class Member {
         }
         return new Member(email, passwordHash, nickname);
     }
+
+    public void changeNickname(Nickname newNickname) {
+        if (newNickname == null) {
+            throw new MemberDomainException(MemberErrorCode.INVALID_NICKNAME, "닉네임은 비어 있을 수 없습니다.");
+        }
+        this.nickname = newNickname;
+    }
+
+    public void changePassword(PasswordHash newPasswordHash) {
+        if (newPasswordHash == null) {
+            throw new MemberDomainException(MemberErrorCode.INVALID_PASSWORD_HASH);
+        }
+        this.passwordHash = newPasswordHash;
+    }
 }

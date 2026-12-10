@@ -34,10 +34,10 @@ AI 에이전트를 활용한 **바이브 코딩(Vibe Coding)**과 **하네스 �
 | **PITest** | 도메인·서비스 로직 변이 테스트를 통한 테스트 결함 탐지력 검증 |
 
 ### 3. 문서 구조 (`docs/`)
-- `docs/domain/`: 보편 언어(Ubiquitous Language), 금지어, 비즈니스 불변식과 강제 위치 ([`01-member.md`](docs/domain/01-member.md), [`02-refresh-token.md`](docs/domain/02-refresh-token.md))
-- `docs/spec/`: API 명세 및 검증 가능한 인수 조건(AC) ([`01-member-auth.md`](docs/spec/01-member-auth.md), [`02-refresh-token.md`](docs/spec/02-refresh-token.md))
-- `docs/adr/`: 아키텍처 의사결정 기록 (JWT Stateless, BCrypt, 값 객체 불변식, 계층 구조, DB 프로파일 분리, Refresh Token Rotation)
-- `docs/plan/`: 단계별 구현·검증 체크리스트 ([`01-member-auth.md`](docs/plan/01-member-auth.md), [`02-refresh-token.md`](docs/plan/02-refresh-token.md))
+- `docs/domain/`: 보편 언어(Ubiquitous Language), 금지어, 비즈니스 불변식과 강제 위치 ([`01-member.md`](docs/domain/01-member.md), [`02-refresh-token.md`](docs/domain/02-refresh-token.md), [`03-member-profile.md`](docs/domain/03-member-profile.md))
+- `docs/spec/`: API 명세 및 검증 가능한 인수 조건(AC) ([`01-member-auth.md`](docs/spec/01-member-auth.md), [`02-refresh-token.md`](docs/spec/02-refresh-token.md), [`03-member-profile.md`](docs/spec/03-member-profile.md))
+- `docs/adr/`: 아키텍처 의사결정 기록 (JWT Stateless, BCrypt, 값 객체 불변식, 계층 구조, DB 프로파일 분리, Refresh Token Rotation, 프로필 수정 및 이벤트 기반 토큰 폐기)
+- `docs/plan/`: 단계별 구현·검증 체크리스트 ([`01-member-auth.md`](docs/plan/01-member-auth.md), [`02-refresh-token.md`](docs/plan/02-refresh-token.md), [`03-member-profile.md`](docs/plan/03-member-profile.md))
 - `docs/journal/`: 날짜별 작업 일지, 논의, 트러블슈팅 기록
 - `docs/explain/`: 커밋·PR 전 인지 부채 해소용 오프라인 학습 HTML 문서 (`/explain-diff`)
 
@@ -78,6 +78,13 @@ AI 에이전트를 활용한 **바이브 코딩(Vibe Coding)**과 **하네스 �
 - [x] Phase 3: `AuthService` 로그인 확장, 토큰 회전·패밀리 재사용 탐지(`noRollbackFor = AuthException.class`) 및 멱등 로그아웃
 - [x] Phase 4: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` 웹 API 및 `SecurityConfig` 확장
 - [x] Phase 5: 전체 리프레시 토큰 수명주기 E2E 통합 검증 (10단계 무세션 검증)
+
+### 3차 확장: 회원 프로필 수정 (닉네임 수정 · 비밀번호 수정)
+- [x] 설계 문서 작성 (`docs/domain/03-member-profile.md`, `docs/spec/03-member-profile.md`, `docs/adr/0007-member-profile-update-and-event-revocation.md`, `docs/plan/03-member-profile.md`)
+- [x] Phase 1: 닉네임 수정 도메인·서비스·API (`PATCH /api/v1/members/me/nickname`, 본인 동일 닉네임 멱등 처리)
+- [x] Phase 2: 비밀번호 수정 도메인, `MemberPasswordChangedEvent` 및 `RefreshTokenRevocationEventListener`(전 기기 리프레시 토큰 일괄 폐기)
+- [x] Phase 3: 비밀번호 수정 서비스·API (`PATCH /api/v1/members/me/password`, 현재 비밀번호 `400` 검증·동일 비밀번호 거절·동일 트랜잭션 폐기)
+- [x] Phase 4: 다중 기기 프로필·비밀번호 수정 전체 E2E 통합 검증
 
 ---
 
