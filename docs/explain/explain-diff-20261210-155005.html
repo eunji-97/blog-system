@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explain Diff — blog-system Refresh Token Rotation · 재사용 탐지 · 로그아웃 (Phase 1–5)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --purple: #c084fc;
+      --purple-bg: rgba(192, 132, 252, 0.14);
+      --code-bg: #0b1120;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 0.98rem;
+      color: #fff;
+    }
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--purple-bg);
+      color: var(--purple);
+      border: 1px solid rgba(192, 132, 252, 0.4);
+    }
+    .nav-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover { color: #fff; background: var(--surface); }
+    .quiz-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .progress-wrap { width: 100%; height: 3px; background: var(--surface); }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--purple), var(--accent), var(--green));
+      transition: width 0.15s ease;
+    }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 80px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(192, 132, 252, 0.14), rgba(56, 189, 248, 0.10));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: 1.65rem; color: #fff; line-height: 1.3; }
+    .hero p { margin: 0 0 18px; color: var(--muted); font-size: 0.98rem; }
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+    }
+    .kpi {
+      background: rgba(15, 23, 42, 0.72);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-family: var(--mono); font-size: 1.22rem; font-weight: 700; margin-top: 4px; color: #fff; }
+    .kpi-value .plus { color: var(--green); }
+    .kpi-value .minus { color: var(--red); }
+
+    section { margin-top: 34px; scroll-margin-top: 84px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .step-num {
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--bg);
+      background: var(--accent);
+      padding: 3px 9px;
+      border-radius: 999px;
+    }
+    .section-header h2 { margin: 0; font-size: 1.32rem; color: #fff; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.08rem; color: #fff; }
+    .card p { margin: 0 0 10px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+    }
+    .badge.spec { border-color: rgba(56, 189, 248, 0.45); color: var(--accent); background: var(--accent-soft); }
+    .badge.adr { border-color: rgba(192, 132, 252, 0.45); color: var(--purple); background: var(--purple-bg); }
+    .badge.rule { border-color: rgba(34, 197, 94, 0.45); color: var(--green); background: var(--green-bg); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { text-align: left; padding: 8px 11px; border-bottom: 1px solid var(--border); }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      background: var(--surface-2);
+    }
+    td code, p code, li code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+    .tag-new {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .tag-mod {
+      font-family: var(--mono);
+      font-size: 0.72rem;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--amber-bg);
+      color: var(--amber);
+      border: 1px solid rgba(251, 191, 36, 0.4);
+    }
+    .num-plus { color: var(--green); font-family: var(--mono); font-weight: 600; }
+    .num-minus { color: var(--red); font-family: var(--mono); font-weight: 600; }
+
+    .pillars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+      margin-bottom: 16px;
+    }
+    .pillar {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+    }
+    .pillar h4 { margin: 0 0 8px; color: var(--accent); font-size: 0.96rem; }
+    .pillar p { margin: 0; font-size: 0.9rem; }
+
+    .diagram-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    .diagram-caption { font-size: 0.82rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    .walk-block { scroll-margin-top: 86px; }
+    .diff-block {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 12px 0;
+      font-family: var(--mono);
+      font-size: 0.81rem;
+      line-height: 1.55;
+    }
+    .diff-header {
+      background: #131c31;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.77rem;
+    }
+    .diff-lines { overflow-x: auto; padding: 8px 0; }
+    .diff-line { display: block; padding: 1px 14px; white-space: pre; }
+    .diff-add { background: rgba(34, 197, 94, 0.14); color: #bbf7d0; }
+    .diff-del { background: rgba(248, 113, 113, 0.15); color: #fecaca; }
+    .diff-ctx { color: #94a3b8; }
+    .diff-hunk { color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+
+    .callout {
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin-top: 12px;
+      border-left: 4px solid;
+      font-size: 0.91rem;
+    }
+    .callout-title { font-weight: 700; margin-bottom: 4px; display: block; }
+    .callout.security { background: var(--red-bg); border-color: var(--red); }
+    .callout.security .callout-title { color: #fca5a5; }
+    .callout.tradeoff { background: var(--amber-bg); border-color: var(--amber); }
+    .callout.tradeoff .callout-title { color: #fde68a; }
+    .callout.edge { background: var(--purple-bg); border-color: var(--purple); }
+    .callout.edge .callout-title { color: #e9d5ff; }
+    .callout.arch { background: var(--accent-soft); border-color: var(--accent); }
+    .callout.arch .callout-title { color: #7dd3fc; }
+
+    .quiz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 22px;
+      margin-bottom: 16px;
+      transition: border-color 0.2s ease;
+    }
+    .quiz-card.correct { border-color: var(--green); }
+    .quiz-card.incorrect { border-color: var(--red); }
+    .quiz-meta { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .quiz-tag {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .quiz-question { font-size: 1.02rem; font-weight: 600; color: #fff; margin: 0 0 14px; }
+    .options { display: grid; gap: 9px; }
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 0.93rem;
+    }
+    .option-label:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .option-label input { margin-top: 4px; accent-color: var(--accent); cursor: pointer; }
+    .option-label.opt-right { border-color: var(--green); background: var(--green-bg); }
+    .option-label.opt-wrong { border-color: var(--red); background: var(--red-bg); }
+    .quiz-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+    button {
+      font-family: var(--sans);
+      font-size: 0.88rem;
+      font-weight: 600;
+      padding: 8px 16px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #0b1120; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: #fff; }
+    .feedback { display: none; margin-top: 14px; padding: 12px 15px; border-radius: 9px; font-size: 0.91rem; }
+    .feedback.show { display: block; }
+    .feedback.ok { background: var(--green-bg); border: 1px solid rgba(34, 197, 94, 0.45); color: #dcfce7; }
+    .feedback.ng { background: var(--red-bg); border: 1px solid rgba(248, 113, 113, 0.45); color: #fee2e2; }
+    .jump-link { display: inline-block; margin-top: 8px; color: var(--accent); text-decoration: none; font-weight: 600; font-size: 0.86rem; }
+    .jump-link:hover { text-decoration: underline; }
+
+    .gate-controls { display: flex; gap: 10px; flex-wrap: wrap; margin: 18px 0; }
+    .gate-banner { display: none; border-radius: 14px; padding: 22px 24px; margin-top: 18px; border: 2px solid; }
+    .gate-banner.show { display: block; }
+    .gate-banner.pass { background: rgba(34, 197, 94, 0.12); border-color: var(--green); }
+    .gate-banner.hold { background: rgba(248, 113, 113, 0.12); border-color: var(--red); }
+    .gate-title { font-size: 1.25rem; font-weight: 800; margin: 0 0 8px; }
+    .gate-banner.pass .gate-title { color: #86efac; }
+    .gate-banner.hold .gate-title { color: #fca5a5; }
+    .review-list { margin: 12px 0 0; padding-left: 20px; }
+    .review-list li { margin-bottom: 6px; }
+    .review-list a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .review-list a:hover { text-decoration: underline; }
+
+    ul.clean { margin: 8px 0 0; padding-left: 20px; }
+    ul.clean li { margin-bottom: 6px; }
+    details summary {
+      cursor: pointer;
+      color: var(--accent);
+      font-weight: 600;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>blog-system</span>
+        <span class="brand-badge">explain-diff · Refresh Token Phase 1–5</span>
+      </div>
+      <nav class="nav-links" aria-label="문서 목차">
+        <a href="#context">1. 맥락</a>
+        <a href="#intuition">2. 직관</a>
+        <a href="#walkthrough">3. 해설</a>
+        <a href="#quiz">4. PR 게이트 퀴즈</a>
+        <span class="quiz-pill" id="quiz-progress">퀴즈 0/5</span>
+      </nav>
+    </div>
+    <div class="progress-wrap"><div class="progress-bar" id="read-progress"></div></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>리프레시 토큰 회전(Rotation) · 재사용 탐지 · 로그아웃 확장</h1>
+      <p>
+        기준 커밋 <code>4776b41</code> 대비 워킹 트리 변경분(설계 문서 4종 + Refresh Token Phase 1–5 + <code>Clock</code> 빈 리팩터링)을
+        <strong>맥락 → 직관 → 해설 → 5문제 회상 퀴즈(PR 게이트)</strong> 순서로 정리한 오프라인 학습 문서입니다.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">변경 파일 수</div>
+          <div class="kpi-value">36 files</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">줄 수 변경 (전체)</div>
+          <div class="kpi-value"><span class="plus">+1,939</span> / <span class="minus">-61</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">프로덕션 / 테스트 / 문서</div>
+          <div class="kpi-value">17 / 14 / 5</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">PITest 변이 탐지</div>
+          <div class="kpi-value">121/124 (98%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: CONTEXT -->
+    <section id="context">
+      <div class="section-header">
+        <span class="step-num">SECTION 1</span>
+        <h2>맥락 (Context)</h2>
+      </div>
+
+      <div class="card">
+        <h3>해결하는 문제와 변경 배경</h3>
+        <p>
+          1차 MVP(<code>4776b41</code>)는 <code>ADR-0001</code>에 따라 1,800초(30분) 만료의 Stateless 액세스 토큰 단독 인증만 제공했습니다.
+          이 구조에서는 회원이 30분마다 비밀번호를 다시 입력해야 하고, 토큰 탈취나 로그아웃 시 서버가 인증 연장을 차단할 수 없었습니다.
+        </p>
+        <p>
+          이번 변경분은 <code>ADR-0006</code>을 채택해 <strong>JPA <code>refresh_tokens</code> 테이블 기반의 SHA-256 해시 저장, 14일(1,209,600초) TTL, 일회용 토큰 회전(<code>TokenRotation</code>), 패밀리 단위 재사용 탐지(<code>ReuseDetection</code>), 멱등 로그아웃(<code>POST /api/v1/auth/logout</code>)</strong>을 구현합니다.
+        </p>
+        <div class="badge-row">
+          <span class="badge adr">ADR-0006 JPA Refresh Token Rotation</span>
+          <span class="badge rule">R13 32B SecureRandom</span>
+          <span class="badge rule">R14–R15 SHA-256 해시 저장</span>
+          <span class="badge rule">R16 14일(1,209,600초) 만료</span>
+          <span class="badge rule">R17–R19 TokenFamily &amp; 재사용 탐지</span>
+          <span class="badge rule">R20 토큰·해시 비노출</span>
+          <span class="badge spec">AC22–AC33 재발급·로그아웃·무세션</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>변경 요약 (36개 파일, +1,939 / -61)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>영역</th>
+              <th>파일 수 (신규/수정)</th>
+              <th>핵심 변경 내용</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>프로덕션 코드 &amp; 설정</td>
+              <td><strong>17</strong> (신규 8 / 수정 9)</td>
+              <td><code>RefreshTokenHash</code>, <code>RefreshToken</code>, <code>RefreshTokenRepository</code>, <code>RefreshTokenGenerator</code>, <code>RefreshTokenHasher</code>, <code>TimeConfig</code>, <code>AuthService</code>, <code>AuthController</code>, <code>SecurityConfig</code>, <code>JwtProperties</code>, <code>application*.yml</code></td>
+            </tr>
+            <tr>
+              <td>테스트 코드 &amp; 설정</td>
+              <td><strong>14</strong> (신규 7 / 수정 7)</td>
+              <td>도메인·인프라 단위 테스트 4종, <code>@DataJpaTest</code> 1종, <code>AuthRefreshServiceTest</code>, <code>AuthTokenLifecycleApiTest</code>, 10단계 수명주기 <code>MemberAuthFlowE2ETest</code></td>
+            </tr>
+            <tr>
+              <td>문서 (SSOT)</td>
+              <td><strong>5</strong> (신규 4 / 수정 1)</td>
+              <td><code>docs/domain/02-refresh-token.md</code>, <code>docs/spec/02-refresh-token.md</code>, <code>docs/adr/0006-refresh-token-rotation-jpa.md</code>, <code>docs/plan/02-refresh-token.md</code>, <code>docs/journal/2026-12-10.md</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <details style="margin-top: 14px;">
+          <summary>전체 36개 변경 파일 상세 목록 펼치기</summary>
+          <table>
+            <thead>
+              <tr><th>구분</th><th>파일 경로</th><th>상태</th><th>줄 수</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/domain/AuthErrorCode.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+4</span> / <span class="num-minus">-1</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/domain/RefreshTokenHash.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+22</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/domain/RefreshToken.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+120</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/infrastructure/RefreshTokenRepository.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+23</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/infrastructure/RefreshTokenGenerator.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+20</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/infrastructure/RefreshTokenHasher.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+34</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/infrastructure/JwtProperties.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+7</span> / <span class="num-minus">-1</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/infrastructure/SecurityConfig.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+5</span> / <span class="num-minus">-1</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/common/config/TimeConfig.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+14</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/application/LoginResult.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+18</span> / <span class="num-minus">-4</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/application/AuthService.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+69</span> / <span class="num-minus">-5</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/web/AuthController.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+14</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/web/response/LoginResponse.java</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+12</span> / <span class="num-minus">-3</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/web/request/RefreshTokenRequest.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+12</span></td></tr>
+              <tr><td>프로덕션</td><td><code>src/main/java/com/blog/auth/web/request/LogoutRequest.java</code></td><td><span class="tag-new">신규</span></td><td><span class="num-plus">+11</span></td></tr>
+              <tr><td>설정</td><td><code>src/main/resources/application.yml</code>, <code>application-local.yml.example</code>, <code>src/test/resources/application.yml</code></td><td><span class="tag-mod">수정</span></td><td><span class="num-plus">+3</span></td></tr>
+              <tr><td>테스트</td><td><code>RefreshTokenHashTest</code>, <code>RefreshTokenTest</code>, <code>RefreshTokenRepositoryTest</code>, <code>RefreshTokenGeneratorTest</code>, <code>RefreshTokenHasherTest</code>, <code>AuthRefreshServiceTest</code>, <code>AuthTokenLifecycleApiTest</code></td><td><span class="tag-new">신규 7</span></td><td><span class="num-plus">+832</span></td></tr>
+              <tr><td>테스트</td><td><code>JwtPropertiesTest</code>, <code>JwtTokenProviderTest</code>, <code>SecurityFilterTest</code>, <code>AuthServiceTest</code>, <code>AuthApiTest</code>, <code>MemberAuthFlowE2ETest</code></td><td><span class="tag-mod">수정 6</span></td><td><span class="num-plus">+313</span> / <span class="num-minus">-46</span></td></tr>
+              <tr><td>문서</td><td><code>docs/domain/02-refresh-token.md</code>, <code>docs/spec/02-refresh-token.md</code>, <code>docs/adr/0006-refresh-token-rotation-jpa.md</code>, <code>docs/plan/02-refresh-token.md</code>, <code>docs/journal/2026-12-10.md</code></td><td><span class="tag-new">신규 4</span> / <span class="tag-mod">수정 1</span></td><td><span class="num-plus">+406</span></td></tr>
+            </tbody>
+          </table>
+        </details>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTUITION -->
+    <section id="intuition">
+      <div class="section-header">
+        <span class="step-num">SECTION 2</span>
+        <h2>직관 (Intuition)</h2>
+      </div>
+
+      <div class="pillars">
+        <div class="pillar">
+          <h4>1. Rotation + TokenFamily = 탈취 트립와이어</h4>
+          <p>
+            리프레시 토큰을 일회용으로 회전시키고 같은 로그인 줄기를 <code>tokenFamily</code>(UUID)로 묶습니다. 탈취된 옛 토큰이 다시 들어오는 순간 그 줄기의 최신 토큰까지 일괄 폐기하고, 다른 기기 로그인(<code>F2</code>)은 격리해 유지합니다.
+          </p>
+        </div>
+        <div class="pillar">
+          <h4>2. 원문은 불투명 난수, DB에는 SHA-256 해시</h4>
+          <p>
+            <code>SecureRandom</code> 32바이트(256비트) 난수를 발급하고 DB에는 64자 SHA-256 해시만 저장합니다. DB가 유출되어도 공격자가 원문 토큰을 복원할 수 없으며, 결정적 해시 덕분에 <code>UNIQUE</code> 인덱스로 O(1) 단건 조회가 가능합니다.
+          </p>
+        </div>
+        <div class="pillar">
+          <h4>3. 예외가 나도 폐기는 반드시 커밋된다</h4>
+          <p>
+            재사용 탐지 시 패밀리 전체를 폐기한 직후 <code>AuthException</code>을 던집니다. 기본 <code>@Transactional</code>은 이 폐기를 롤백해 버리므로 <code>noRollbackFor = AuthException.class</code>를 명시해 DB 폐기 커밋과 <code>401</code> 응답을 동시에 보장합니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>그림 1. Token Rotation · 재사용 탐지 · 멀티 디바이스 격리 흐름</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 285" width="100%" height="auto" role="img" aria-label="토큰 회전 및 재사용 탐지 다이어그램">
+            <defs>
+              <marker id="aBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#38bdf8" />
+              </marker>
+              <marker id="aRed" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#f87171" />
+              </marker>
+              <marker id="aGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 0 L 10 5 L 0 10 z" fill="#22c55e" />
+              </marker>
+            </defs>
+
+            <!-- Family 1 lane -->
+            <rect x="12" y="12" width="956" height="175" rx="12" fill="#131c31" stroke="#334155" stroke-width="1.5" />
+            <text x="28" y="36" fill="#38bdf8" font-size="12.5" font-weight="700" font-family="monospace">기기 A (노트북) · tokenFamily = F1</text>
+
+            <rect x="28" y="52" width="170" height="58" rx="8" fill="#1e293b" stroke="#22c55e" />
+            <text x="40" y="74" fill="#fff" font-size="11.5" font-weight="700">1. 로그인 발급</text>
+            <text x="40" y="94" fill="#86efac" font-size="11">RT1 (F1, active)</text>
+
+            <line x1="198" y1="81" x2="246" y2="81" stroke="#38bdf8" stroke-width="2" marker-end="url(#aBlue)" />
+            <text x="203" y="72" fill="#94a3b8" font-size="10">Rotation</text>
+
+            <rect x="248" y="46" width="215" height="70" rx="8" fill="#1e293b" stroke="#38bdf8" />
+            <text x="260" y="67" fill="#fff" font-size="11.5" font-weight="700">2. 정상 재발급 (RT1 제출)</text>
+            <text x="260" y="86" fill="#fca5a5" font-size="10.8">RT1 → revoked = true</text>
+            <text x="260" y="104" fill="#86efac" font-size="10.8">RT2 (F1, active) 신규 저장</text>
+
+            <line x1="463" y1="81" x2="511" y2="81" stroke="#f87171" stroke-width="2" marker-end="url(#aRed)" />
+            <text x="466" y="72" fill="#fca5a5" font-size="10">RT1 재사용!</text>
+
+            <rect x="513" y="46" width="225" height="70" rx="8" fill="rgba(248,113,113,0.14)" stroke="#f87171" />
+            <text x="525" y="67" fill="#fecaca" font-size="11.5" font-weight="700">3. 재사용 탐지 (ReuseDetection)</text>
+            <text x="525" y="86" fill="#fecaca" font-size="10.8">revokeAllByTokenFamily(F1) 커밋</text>
+            <text x="525" y="104" fill="#fecaca" font-size="10.8">→ 401 REUSED_REFRESH_TOKEN</text>
+
+            <line x1="738" y1="81" x2="778" y2="81" stroke="#f87171" stroke-width="2" marker-end="url(#aRed)" />
+
+            <rect x="780" y="46" width="172" height="70" rx="8" fill="rgba(248,113,113,0.14)" stroke="#f87171" />
+            <text x="792" y="67" fill="#fecaca" font-size="11.5" font-weight="700">4. 최신 RT2 제출</text>
+            <text x="792" y="86" fill="#fecaca" font-size="10.8">이미 F1 전체 폐기됨</text>
+            <text x="792" y="104" fill="#fecaca" font-size="10.8">→ 401 즉시 차단!</text>
+
+            <text x="28" y="150" fill="#94a3b8" font-size="11.2">※ 공격자가 먼저 RT1을 회전해 RT2를 훔쳐갔더라도, 정상 회원이 RT1을 쓰는 순간 3→4 단계로 공격자의 RT2까지 무효화됩니다.</text>
+
+            <!-- Family 2 lane -->
+            <rect x="12" y="202" width="956" height="70" rx="12" fill="#131c31" stroke="#22c55e" stroke-width="1.5" />
+            <text x="28" y="227" fill="#86efac" font-size="12.5" font-weight="700" font-family="monospace">기기 B (스마트폰) · tokenFamily = F2 (동일 memberId)</text>
+            <text x="28" y="251" fill="#dcfce7" font-size="11.5">RT3 (F2, active) — F1 패밀리 폐기 및 기기 A 로그아웃의 영향을 받지 않고 정상 유지 (멀티 디바이스 격리)</text>
+          </svg>
+        </div>
+
+        <h3 style="margin-top: 18px;">그림 2. 왜 <code>noRollbackFor = AuthException.class</code>가 필수인가?</h3>
+        <div class="diagram-box">
+          <svg viewBox="0 0 980 155" width="100%" height="auto" role="img" aria-label="트랜잭션 롤백 함정 비교 다이어그램">
+            <!-- Left: Bug -->
+            <rect x="12" y="10" width="465" height="134" rx="10" fill="rgba(248,113,113,0.09)" stroke="#f87171" />
+            <text x="28" y="34" fill="#fca5a5" font-size="12.5" font-weight="700" font-family="monospace">함정 · 기본 @Transactional (위험!)</text>
+            <text x="28" y="60" fill="#e2e8f0" font-size="11.5">1. revokeAllByTokenFamily(F1) UPDATE 실행</text>
+            <text x="28" y="82" fill="#e2e8f0" font-size="11.5">2. throw new AuthException(REUSED_REFRESH_TOKEN)</text>
+            <text x="28" y="104" fill="#fca5a5" font-size="11.5" font-weight="700">3. RuntimeException 감지 → Spring이 UPDATE 롤백!</text>
+            <text x="28" y="126" fill="#fecaca" font-size="11">결과: RT2가 active로 살아남아 공격자가 계속 재발급 가능</text>
+
+            <!-- Right: Fixed -->
+            <rect x="502" y="10" width="466" height="134" rx="10" fill="rgba(34,197,94,0.09)" stroke="#22c55e" />
+            <text x="518" y="34" fill="#86efac" font-size="12.5" font-weight="700" font-family="monospace">해결 · @Transactional(noRollbackFor = AuthException.class)</text>
+            <text x="518" y="60" fill="#e2e8f0" font-size="11.5">1. revokeAllByTokenFamily(F1) UPDATE 실행</text>
+            <text x="518" y="82" fill="#e2e8f0" font-size="11.5">2. throw new AuthException(REUSED_REFRESH_TOKEN)</text>
+            <text x="518" y="104" fill="#86efac" font-size="11.5" font-weight="700">3. noRollbackFor 일치 → 패밀리 폐기 UPDATE 커밋!</text>
+            <text x="518" y="126" fill="#dcfce7" font-size="11">결과: 401 반환 + DB에 F1 전체 폐기 영속화 (AC27 통과)</text>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: WALKTHROUGH -->
+    <section id="walkthrough">
+      <div class="section-header">
+        <span class="step-num">SECTION 3</span>
+        <h2>해설 (Walkthrough)</h2>
+      </div>
+
+      <!-- Walk 1 -->
+      <div class="card walk-block" id="walk-1">
+        <h3>3.1 도메인 모델과 영속성 계층 (<code>RefreshTokenHash</code> · <code>RefreshToken</code> · <code>RefreshTokenRepository</code>)</h3>
+        <p>
+          데이터베이스 <code>refresh_tokens</code> 테이블에 원문 토큰이 절대 저장되지 않도록(<code>R14</code>) 엔티티는 64자 소문자 16진수 SHA-256 값 객체 <code>RefreshTokenHash</code>만 수신하며, <code>token_hash</code>에 <code>UNIQUE</code> 제약조건을 강제합니다(<code>R15</code>).
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/domain/RefreshToken.java (핵심 발췌)</span>
+            <span>+120</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+@ToString(of = {"id", "memberId", "tokenFamily", "issuedAt", "expiresAt", "revoked"})</span>
+            <span class="diff-line diff-add">+public class RefreshToken {</span>
+            <span class="diff-line diff-add">+    public static RefreshToken issue(</span>
+            <span class="diff-line diff-add">+            Long memberId, RefreshTokenHash tokenHash, Instant issuedAt, Instant expiresAt) {</span>
+            <span class="diff-line diff-add">+        validate(memberId, tokenHash, issuedAt, expiresAt);</span>
+            <span class="diff-line diff-add">+        return new RefreshToken(</span>
+            <span class="diff-line diff-add">+                memberId, tokenHash, UUID.randomUUID().toString(), issuedAt, expiresAt);</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    public RefreshToken rotate(</span>
+            <span class="diff-line diff-add">+            RefreshTokenHash newTokenHash, Instant newIssuedAt, Instant newExpiresAt) {</span>
+            <span class="diff-line diff-add">+        if (revoked) {</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.REUSED_REFRESH_TOKEN);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        validate(memberId, newTokenHash, newIssuedAt, newExpiresAt);</span>
+            <span class="diff-line diff-add">+        this.revoked = true;</span>
+            <span class="diff-line diff-add">+        return new RefreshToken(memberId, newTokenHash, tokenFamily, newIssuedAt, newExpiresAt);</span>
+            <span class="diff-line diff-add">+    }</span>
+          </div>
+        </div>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/infrastructure/RefreshTokenRepository.java (신규)</span>
+            <span>+23</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+    @Modifying(clearAutomatically = true, flushAutomatically = true)</span>
+            <span class="diff-line diff-add">+    @Query(</span>
+            <span class="diff-line diff-add">+            "update RefreshToken t set t.revoked = true"</span>
+            <span class="diff-line diff-add">+                    + " where t.tokenFamily = :tokenFamily and t.revoked = false")</span>
+            <span class="diff-line diff-add">+    int revokeAllByTokenFamily(@Param("tokenFamily") String tokenFamily);</span>
+          </div>
+        </div>
+
+        <div class="callout arch">
+          <span class="callout-title">하네스 포착 사례 · SpotBugs <code>CT_CONSTRUCTOR_THROW</code> &amp; <code>rotate()</code> 원자성</span>
+          JPA <code>@Entity</code>는 Hibernate 프록시 때문에 <code>final</code> 클래스가 될 수 없습니다. 초기 구현에서 생성자 안에서 예외를 던지자 SpotBugs가 Finalizer 공격 패턴(<code>CT_CONSTRUCTOR_THROW</code>)을 즉시 탐지했습니다. 검증을 <code>private static void validate(...)</code>로 분리해 생성자 호출 전에 실행함으로써 SpotBugs를 통과했고, 잘못된 인자로 <code>rotate()</code>를 호출할 때 기존 토큰의 <code>this.revoked = true</code>가 실행되지 않는 원자성도 함께 확보했습니다.
+        </div>
+
+        <div class="callout edge">
+          <span class="callout-title">JPA 1차 캐시 정합성 · <code>@Modifying(clearAutomatically = true, flushAutomatically = true)</code></span>
+          벌크 <code>UPDATE</code> 쿼리는 영속성 컨텍스트를 우회해 DB를 직접 수정합니다. <code>flushAutomatically</code>로 미반영 변경분을 먼저 내보내고, <code>clearAutomatically</code>로 캐시를 비워야 같은 트랜잭션 내 후속 조회에서 오래된 <code>revoked = false</code> 스냅샷을 읽지 않습니다.
+        </div>
+      </div>
+
+      <!-- Walk 2 -->
+      <div class="card walk-block" id="walk-2">
+        <h3>3.2 토큰 생성기 · SHA-256 해시 · 설정 프로퍼티 · <code>Clock</code> 빈</h3>
+        <p>
+          <code>RefreshTokenGenerator</code>는 <code>SecureRandom</code>으로 32바이트(256비트)를 추출해 패딩 없는 43자 URL-safe Base64 문자열을 생성하고(<code>R13</code>), <code>RefreshTokenHasher</code>는 Java 21 <code>HexFormat.of().formatHex(...)</code>로 64자 소문자 SHA-256 해시로 변환합니다(<code>R15</code>).
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/common/config/TimeConfig.java (신규) &amp; AuthService.java 리팩터링</span>
+            <span>+14 / -40 boilerplate</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+@Configuration</span>
+            <span class="diff-line diff-add">+public class TimeConfig {</span>
+            <span class="diff-line diff-add">+    @Bean</span>
+            <span class="diff-line diff-add">+    public Clock clock() {</span>
+            <span class="diff-line diff-add">+        return Clock.systemUTC();</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+}</span>
+            <span class="diff-line diff-hunk">@@ AuthService.java @@</span>
+            <span class="diff-line diff-del">-    @Autowired public AuthService(... 7 params) { this(..., Clock.systemUTC()); }</span>
+            <span class="diff-line diff-del">-    AuthService(... 8 params) { ... }</span>
+            <span class="diff-line diff-add">+@Service</span>
+            <span class="diff-line diff-add">+@RequiredArgsConstructor</span>
+            <span class="diff-line diff-add">+public class AuthService { ... private final Clock clock; }</span>
+          </div>
+        </div>
+
+        <div class="callout tradeoff">
+          <span class="callout-title">설계 트레이드오프 · 왜 비밀번호는 BCrypt인데 리프레시 토큰은 SHA-256인가?</span>
+          사람이 만드는 원문 비밀번호는 엔트로피가 낮아 느린 솔트 해시(BCrypt)가 필수입니다. 반면 리프레시 토큰은 256비트 암호학적 난수라 사전 공격이 불가능하며, 매번 다른 솔트가 붙는 BCrypt를 쓰면 DB <code>WHERE token_hash = ?</code> <code>UNIQUE</code> 인덱스 O(1) 단건 조회가 불가능해집니다. 따라서 결정적 SHA-256이 보안성과 조회 성능 모두에 적합합니다(<code>ADR-0006</code>).
+        </div>
+      </div>
+
+      <!-- Walk 3 -->
+      <div class="card walk-block" id="walk-3">
+        <h3>3.3 인증 서비스 유스케이스 (<code>AuthService.login / refresh / logout</code>)</h3>
+        <p>
+          <code>login()</code>은 쓰기 트랜잭션(<code>@Transactional</code>)으로 전환해 리프레시 토큰 해시를 저장하고, <code>refresh()</code>는 <code>noRollbackFor = AuthException.class</code>로 재사용 탐지 시 패밀리 폐기 커밋을 보장합니다.
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/application/AuthService.java</span>
+            <span>+69 / -5</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+    @Transactional(noRollbackFor = AuthException.class)</span>
+            <span class="diff-line diff-add">+    public LoginResult refresh(String rawRefreshToken) {</span>
+            <span class="diff-line diff-add">+        RefreshTokenHash tokenHash = refreshTokenHasher.hash(rawRefreshToken);</span>
+            <span class="diff-line diff-add">+        RefreshToken existing =</span>
+            <span class="diff-line diff-add">+                refreshTokenRepository</span>
+            <span class="diff-line diff-add">+                        .findByTokenHash(tokenHash)</span>
+            <span class="diff-line diff-add">+                        .orElseThrow(() -&gt; new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN));</span>
+            <span class="diff-line diff-add">+        if (existing.isRevoked()) {</span>
+            <span class="diff-line diff-add">+            refreshTokenRepository.revokeAllByTokenFamily(existing.getTokenFamily());</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.REUSED_REFRESH_TOKEN);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        Instant now = clock.instant();</span>
+            <span class="diff-line diff-add">+        if (existing.isExpired(now)) {</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.EXPIRED_REFRESH_TOKEN);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        if (!memberRepository.existsById(existing.getMemberId())) {</span>
+            <span class="diff-line diff-add">+            refreshTokenRepository.revokeAllByTokenFamily(existing.getTokenFamily());</span>
+            <span class="diff-line diff-add">+            throw new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN);</span>
+            <span class="diff-line diff-add">+        }</span>
+            <span class="diff-line diff-add">+        String newRawRefreshToken = refreshTokenGenerator.generate();</span>
+            <span class="diff-line diff-add">+        RefreshTokenHash newTokenHash = refreshTokenHasher.hash(newRawRefreshToken);</span>
+            <span class="diff-line diff-add">+        long refreshExpirationSeconds = jwtProperties.refreshTokenExpirationSeconds();</span>
+            <span class="diff-line diff-add">+        RefreshToken rotated =</span>
+            <span class="diff-line diff-add">+                existing.rotate(newTokenHash, now, now.plusSeconds(refreshExpirationSeconds));</span>
+            <span class="diff-line diff-add">+        refreshTokenRepository.save(rotated);</span>
+            <span class="diff-line diff-add">+        String accessToken = jwtTokenProvider.createAccessToken(existing.getMemberId());</span>
+            <span class="diff-line diff-add">+        return LoginResult.bearer(</span>
+            <span class="diff-line diff-add">+                accessToken, jwtTokenProvider.getAccessTokenExpirationSeconds(),</span>
+            <span class="diff-line diff-add">+                newRawRefreshToken, refreshExpirationSeconds);</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    @Transactional</span>
+            <span class="diff-line diff-add">+    public void logout(String rawRefreshToken) {</span>
+            <span class="diff-line diff-add">+        RefreshTokenHash tokenHash = refreshTokenHasher.hash(rawRefreshToken);</span>
+            <span class="diff-line diff-add">+        RefreshToken existing =</span>
+            <span class="diff-line diff-add">+                refreshTokenRepository</span>
+            <span class="diff-line diff-add">+                        .findByTokenHash(tokenHash)</span>
+            <span class="diff-line diff-add">+                        .orElseThrow(() -&gt; new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN));</span>
+            <span class="diff-line diff-add">+        refreshTokenRepository.revokeAllByTokenFamily(existing.getTokenFamily());</span>
+            <span class="diff-line diff-add">+    }</span>
+          </div>
+        </div>
+
+        <div class="callout security">
+          <span class="callout-title">보안 &amp; 멱등성 포인트</span>
+          <ul class="clean">
+            <li><strong>재사용 탐지 우선 검사</strong>: <code>isRevoked()</code>를 <code>isExpired()</code>보다 먼저 검사하므로 이미 폐기된 토큰의 탈취 시도를 놓치지 않고 패밀리 전체를 폐기합니다.</li>
+            <li><strong>탈퇴 회원 방어</strong>: 리프레시 토큰은 유효하지만 회원이 DB에서 삭제된 경우 패밀리를 폐기하고 <code>401 INVALID_REFRESH_TOKEN</code>으로 차단합니다.</li>
+            <li><strong>로그아웃 멱등성(<code>AC31</code>)</strong>: 이미 폐기된 리프레시 토큰으로 <code>logout()</code>을 재호출해도 패밀리 폐기 상태를 유지하며 <code>204 No Content</code>를 반환합니다. 반면 DB에 아예 없는 위조 토큰은 <code>401 INVALID_REFRESH_TOKEN</code>으로 거절합니다(<code>AC32</code>).</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Walk 4 -->
+      <div class="card walk-block" id="walk-4">
+        <h3>3.4 웹 계층과 보안 경로 설정 (<code>AuthController</code> · <code>SecurityConfig</code> · DTO)</h3>
+        <p>
+          <code>SecurityConfig</code>에 <code>POST /api/v1/auth/refresh</code>와 <code>POST /api/v1/auth/logout</code>을 <code>permitAll</code>로 추가하고, 요청·응답 DTO 모두 <code>toString()</code> 마스킹을 강제했습니다(<code>R20</code>).
+        </p>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/infrastructure/SecurityConfig.java</span>
+            <span>+5 / -1</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-del">-                                .requestMatchers(HttpMethod.POST, "/api/v1/members", "/api/v1/auth/login")</span>
+            <span class="diff-line diff-add">+                                .requestMatchers(</span>
+            <span class="diff-line diff-add">+                                        HttpMethod.POST,</span>
+            <span class="diff-line diff-add">+                                        "/api/v1/members",</span>
+            <span class="diff-line diff-add">+                                        "/api/v1/auth/login",</span>
+            <span class="diff-line diff-add">+                                        "/api/v1/auth/refresh",</span>
+            <span class="diff-line diff-add">+                                        "/api/v1/auth/logout")</span>
+            <span class="diff-line diff-ctx">                                 .permitAll()</span>
+          </div>
+        </div>
+
+        <div class="diff-block">
+          <div class="diff-header">
+            <span>src/main/java/com/blog/auth/web/AuthController.java</span>
+            <span>+14 / -0</span>
+          </div>
+          <div class="diff-lines">
+            <span class="diff-line diff-add">+    @PostMapping("/refresh")</span>
+            <span class="diff-line diff-add">+    public ResponseEntity&lt;LoginResponse&gt; refresh(@Valid @RequestBody RefreshTokenRequest request) {</span>
+            <span class="diff-line diff-add">+        LoginResult result = authService.refresh(request.refreshToken());</span>
+            <span class="diff-line diff-add">+        return ResponseEntity.ok(LoginResponse.from(result));</span>
+            <span class="diff-line diff-add">+    }</span>
+            <span class="diff-line diff-add">+</span>
+            <span class="diff-line diff-add">+    @PostMapping("/logout")</span>
+            <span class="diff-line diff-add">+    public ResponseEntity&lt;Void&gt; logout(@Valid @RequestBody LogoutRequest request) {</span>
+            <span class="diff-line diff-add">+        authService.logout(request.refreshToken());</span>
+            <span class="diff-line diff-add">+        return ResponseEntity.noContent().build();</span>
+            <span class="diff-line diff-add">+    }</span>
+          </div>
+        </div>
+
+        <div class="callout tradeoff">
+          <span class="callout-title">왜 <code>/refresh</code>와 <code>/logout</code>이 <code>permitAll</code>인가?</span>
+          클라이언트가 재발급이나 로그아웃을 호출하는 시점에는 이미 액세스 토큰(30분 만료)이 만료되어 있을 수 있습니다. <code>Authorization: Bearer</code> 필터를 필수로 요구하면 만료된 액세스 토큰으로는 재발급도 로그아웃도 할 수 없게 되므로, 요청 바디의 <code>refreshToken</code> 해시 검증을 인증 수단으로 사용합니다.
+        </div>
+      </div>
+
+      <!-- Walk 5 -->
+      <div class="card walk-block" id="walk-5">
+        <h3>3.5 다층 테스트 및 10단계 수명주기 E2E 검증 (PITest 98%)</h3>
+        <p>
+          단위 테스트, <code>@DataJpaTest</code>, API 통합 테스트, 10단계 전체 수명주기 E2E 테스트까지 25개 테스트 클래스로 전 경로를 검증했습니다.
+        </p>
+        <ul class="clean">
+          <li><strong><code>AuthTokenLifecycleApiTest</code> (+311)</strong>: 재사용 탐지(<code>RT1</code> 재제출 → <code>401</code>) 직후 <em>별도의 HTTP 요청</em>으로 최신 회전 토큰(<code>RT2</code>)을 제출했을 때 <code>401 REUSED_REFRESH_TOKEN</code>이 반환되는지 검증해 <code>noRollbackFor</code> 커밋 동작을 실제 DB로 증명했습니다(<code>AC27</code>).</li>
+          <li><strong><code>MemberAuthFlowE2ETest</code> (+166 / -21)</strong>: 가입 → 로그인 → <code>/me</code> → <code>/refresh</code> 회전 → 새 토큰 <code>/me</code> → <code>RT1</code> 재사용 탐지(<code>401</code>) → <code>RT2</code> 패밀리 차단(<code>401</code>) → 재로그인 → <code>/logout</code>(<code>204</code>) → 로그아웃 후 <code>/refresh</code> 차단(<code>401</code>) 10단계 전 구간에서 <code>Set-Cookie</code> 미존재와 <code>getSession(false) == null</code>을 검증했습니다.</li>
+          <li><strong>6종 하네스 최종 성적</strong>: Spotless 통과, Checkstyle 경고 0건, PMD 위반 0건, SpotBugs 결함 0건, ArchUnit 5건 통과, PITest 라인 커버리지 <code>349/351 (99%)</code>, 변이 탐지 <code>121/124 (98%)</code>(도메인·서비스·웹·필터 비즈니스 로직 <strong>100%</strong> 탐지, 생존 3건은 Spring <code>@Bean</code> 팩토리 메서드).</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- SECTION 4: QUIZ & PR GATE -->
+    <section id="quiz">
+      <div class="section-header">
+        <span class="step-num">SECTION 4</span>
+        <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+      </div>
+
+      <div class="card">
+        <p>
+          리프레시 토큰 확장 변경분을 커밋·PR하기 전 핵심 설계와 트레이드오프를 <strong>5문제</strong>로 점검합니다.
+          <strong>5문제 중 4문제 이상(80% 이상)</strong> 정답 시 <strong>PASS</strong>, <strong>3문제 이하</strong> 시 <strong>HOLD(복습 필요)</strong> 판정이 표시됩니다.
+        </p>
+      </div>
+
+      <div id="quiz-container"></div>
+
+      <div class="gate-controls">
+        <button type="button" class="btn-primary" id="grade-all-btn">전체 채점 및 PR 게이트 판정</button>
+        <button type="button" class="btn-secondary" id="reset-quiz-btn">퀴즈 초기화</button>
+      </div>
+
+      <div class="gate-banner" id="gate-banner" role="status" aria-live="polite">
+        <div class="gate-title" id="gate-title"></div>
+        <p id="gate-desc" style="margin: 0;"></p>
+        <ul class="review-list" id="gate-review-list"></ul>
+      </div>
+    </section>
+
+    <footer>
+      blog-system · Generated by explain-diff skill (Offline Standalone HTML) · 2026-12-10
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const QUESTIONS = [
+        {
+          id: 1,
+          perspective: "관점 1 · 변경 목적 및 맥락 이해",
+          question: "ADR-0006에서 회원 비밀번호에는 BCrypt를 사용하면서도, 리프레시 토큰 저장 해시에는 결정적 SHA-256을 채택한 핵심 이유는 무엇인가?",
+          options: [
+            "BCrypt는 43자 문자열을 해시할 수 없기 때문이다.",
+            "256비트 고엔트로피 난수 토큰은 사전 공격이 불가능하며, 랜덤 솔트가 붙는 BCrypt와 달리 결정적 SHA-256을 써야 DB의 token_hash UNIQUE 인덱스로 O(1) 단건 조회가 가능하기 때문이다.",
+            "SHA-256은 양방향 암호화라서 필요할 때 서버가 원문 리프레시 토큰을 복호화할 수 있기 때문이다.",
+            "Spring Security가 BCryptPasswordEncoder를 한 프로젝트에서 두 곳 이상 주입하는 것을 금지하기 때문이다."
+          ],
+          answer: 1,
+          explanation: "SecureRandom 32바이트(256비트) 난수 리프레시 토큰은 사전·무차별 대입 공격이 원천 불가능하므로, 매 해시마다 솔트가 달라져 인덱스 조회가 불가능한 BCrypt 대신 결정적 SHA-256으로 token_hash UNIQUE O(1) 조회와 유출 방어를 동시에 달성합니다.",
+          refId: "walk-2",
+          refLabel: "3.2 토큰 생성기 · SHA-256 해시 · 설정 프로퍼티"
+        },
+        {
+          id: 2,
+          perspective: "관점 2 · 핵심 로직 및 데이터 흐름 추적",
+          question: "노트북에서 로그인해 RT1(family=F1)을 받고 1회 회전해 RT2(family=F1)를 얻었다. 이때 공격자가 탈취한 RT1으로 재발급을 시도하고, 이어서 정상 회원이 최신 RT2로 재발급을 시도했다. 두 요청의 결과와 스마트폰 로그인 RT3(family=F2)의 상태는?",
+          options: [
+            "RT1은 401로 거절되지만 RT2는 유효하므로 200 OK로 재발급되며, RT3도 유지된다.",
+            "RT1과 RT2 모두 401 REUSED_REFRESH_TOKEN으로 거절되고, 동일 회원의 스마트폰 RT3(F2)까지 함께 폐기된다.",
+            "RT1 제출 시 F1 패밀리 전체가 폐기되어 RT1과 RT2 모두 401 REUSED_REFRESH_TOKEN으로 거절되지만, 다른 패밀리인 스마트폰 RT3(F2)는 활성 상태로 유지된다.",
+            "RT1이 200 OK로 재발급되면서 기존 RT2만 폐기된다."
+          ],
+          answer: 2,
+          explanation: "폐기된 RT1 재사용을 탐지하면 revokeAllByTokenFamily(F1)가 실행되어 F1에 속한 최신 RT2까지 모두 폐기됩니다. 반면 다른 기기에서 발급된 RT3는 서로 다른 tokenFamily(F2)이므로 영향을 받지 않습니다.",
+          refId: "walk-3",
+          refLabel: "3.3 인증 서비스 유스케이스"
+        },
+        {
+          id: 3,
+          perspective: "관점 3 · 엣지 케이스 및 예외 처리 동작",
+          question: "POST /api/v1/auth/logout에 (A) 이미 로그아웃되어 폐기된 refreshToken을 다시 보낸 경우와, (B) 데이터베이스에 아예 존재하지 않는 임의의 refreshToken을 보낸 경우의 HTTP 상태 코드는 각각 무엇인가?",
+          options: [
+            "(A) 401 Unauthorized, (B) 404 Not Found",
+            "(A) 204 No Content (멱등 처리), (B) 401 Unauthorized (INVALID_REFRESH_TOKEN)",
+            "(A) 204 No Content, (B) 204 No Content",
+            "(A) 409 Conflict, (B) 400 Bad Request"
+          ],
+          answer: 1,
+          explanation: "AuthService.logout()은 DB에 존재하는 토큰이면 이미 폐기된 상태여도 revokeAllByTokenFamily()를 수행하고 204 No Content를 멱등하게 반환합니다(AC31). 반면 DB에 없는 위조·미존재 토큰은 401 INVALID_REFRESH_TOKEN으로 거절합니다(AC32).",
+          refId: "walk-3",
+          refLabel: "3.3 인증 서비스 유스케이스"
+        },
+        {
+          id: 4,
+          perspective: "관점 4 · 설계 선택 근거 및 대안과의 트레이드오프",
+          question: "AuthService.refresh()에 기본 @Transactional 대신 @Transactional(noRollbackFor = AuthException.class)를 명시한 결정적인 이유는 무엇인가?",
+          options: [
+            "AuthException이 Checked Exception이라서 명시하지 않으면 컴파일 오류가 발생하기 때문이다.",
+            "재사용 탐지 시 패밀리 전체 폐기 UPDATE를 실행한 직후 unchecked 예외인 AuthException을 던지는데, 기본 @Transactional은 이를 롤백하여 최신 회전 토큰(RT2)이 활성 상태로 살아남는 보안 결함이 생기기 때문이다.",
+            "읽기 전용 트랜잭션의 성능을 높이기 위해 롤백 로그 기록을 생략하려는 최적화 때문이다.",
+            "GlobalExceptionHandler가 noRollbackFor가 없으면 401 상태 코드를 반환하지 못하기 때문이다."
+          ],
+          answer: 1,
+          explanation: "AuthException은 RuntimeException 하위 클래스이므로 기본 @Transactional은 예외가 밖으로 던져질 때 직전의 revokeAllByTokenFamily() UPDATE를 롤백합니다. noRollbackFor = AuthException.class로 패밀리 폐기를 커밋해야 후속 HTTP 요청에서도 최신 회전 토큰이 401로 차단됩니다(AC27).",
+          refId: "walk-3",
+          refLabel: "3.3 인증 서비스 유스케이스"
+        },
+        {
+          id: 5,
+          perspective: "관점 5 · 회귀 위험 및 변경 파급 범위",
+          question: "RefreshToken JPA 엔티티에서 생성자 내부의 throw 검증을 private static void validate(...)로 분리해 issue()와 rotate()에서 생성자 호출 전에 실행하도록 리팩터링한 직접적인 배경 두 가지는?",
+          options: [
+            "ArchUnit 순환 의존성 해소와 Checkstyle 줄 길이 제한 준수",
+            "SpotBugs의 비-final 클래스 생성자 예외 취약점(CT_CONSTRUCTOR_THROW) 해소와, 잘못된 인자로 rotate() 호출 시 기존 토큰이 폐기되지 않는 원자성 확보",
+            "Hibernate가 생성자 안의 if 문을 지원하지 않기 때문과 PITest 실행 시간 단축",
+            "Lombok @ToString이 생성자 예외와 충돌하기 때문과 PMD TooManyMethods 회피"
+          ],
+          answer: 1,
+          explanation: "JPA 엔티티는 프록시 생성을 위해 final이 될 수 없어 생성자에서 예외를 던지면 SpotBugs CT_CONSTRUCTOR_THROW(Finalizer 공격 패턴)에 걸립니다. validate()를 분리해 rotate()의 this.revoked = true보다 먼저 실행함으로써 SpotBugs 통과와 실패 시 기존 토큰 비폐기(원자성)를 동시에 달성했습니다.",
+          refId: "walk-1",
+          refLabel: "3.1 도메인 모델과 영속성 계층"
+        }
+      ];
+
+      const state = {};
+      const container = document.getElementById("quiz-container");
+      const progressPill = document.getElementById("quiz-progress");
+      const gateBanner = document.getElementById("gate-banner");
+      const gateTitle = document.getElementById("gate-title");
+      const gateDesc = document.getElementById("gate-desc");
+      const gateReviewList = document.getElementById("gate-review-list");
+
+      function escapeHtml(text) {
+        return text
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function renderQuiz() {
+        container.innerHTML = "";
+        QUESTIONS.forEach((q) => {
+          const card = document.createElement("div");
+          card.className = "quiz-card";
+          card.id = "quiz-q-" + q.id;
+
+          const optionsHtml = q.options
+            .map((opt, idx) => {
+              return (
+                '<label class="option-label" data-q="' + q.id + '" data-opt="' + idx + '">' +
+                  '<input type="radio" name="q-' + q.id + '" value="' + idx + '" />' +
+                  '<span>' + escapeHtml(opt) + '</span>' +
+                '</label>'
+              );
+            })
+            .join("");
+
+          card.innerHTML =
+            '<div class="quiz-meta">' +
+              '<span class="quiz-tag">Q' + q.id + ' / 5 · ' + escapeHtml(q.perspective) + '</span>' +
+            '</div>' +
+            '<p class="quiz-question">' + escapeHtml(q.question) + '</p>' +
+            '<div class="options">' + optionsHtml + '</div>' +
+            '<div class="quiz-actions">' +
+              '<button type="button" class="btn-secondary check-one-btn" data-q="' + q.id + '">이 문제 채점</button>' +
+            '</div>' +
+            '<div class="feedback" id="fb-' + q.id + '"></div>';
+
+          container.appendChild(card);
+        });
+
+        document.querySelectorAll(".check-one-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const qId = Number(btn.getAttribute("data-q"));
+            gradeQuestion(qId);
+            updateProgressAndGate(false);
+          });
+        });
+      }
+
+      function gradeQuestion(qId) {
+        const q = QUESTIONS.find((item) => item.id === qId);
+        const selected = document.querySelector('input[name="q-' + qId + '"]:checked');
+        const card = document.getElementById("quiz-q-" + qId);
+        const fb = document.getElementById("fb-" + qId);
+        const labels = card.querySelectorAll(".option-label");
+
+        labels.forEach((lbl) => lbl.classList.remove("opt-right", "opt-wrong"));
+        card.classList.remove("correct", "incorrect");
+
+        if (!selected) {
+          fb.className = "feedback show ng";
+          fb.innerHTML = "<strong>선택 필요:</strong> 보기를 하나 선택한 뒤 채점해 주세요.";
+          delete state[qId];
+          return false;
+        }
+
+        const chosen = Number(selected.value);
+        const isCorrect = chosen === q.answer;
+        state[qId] = isCorrect;
+
+        labels[q.answer].classList.add("opt-right");
+        if (!isCorrect) {
+          labels[chosen].classList.add("opt-wrong");
+        }
+        card.classList.add(isCorrect ? "correct" : "incorrect");
+
+        fb.className = "feedback show " + (isCorrect ? "ok" : "ng");
+        fb.innerHTML =
+          '<strong>' + (isCorrect ? "정답입니다!" : "오답입니다.") + '</strong> ' +
+          escapeHtml(q.explanation) +
+          '<br /><a class="jump-link" href="#' + q.refId + '">관련 해설 섹션으로 이동: ' + escapeHtml(q.refLabel) + ' →</a>';
+        return true;
+      }
+
+      function updateProgressAndGate(forceShowBanner) {
+        const answeredCount = Object.keys(state).length;
+        const correctCount = Object.values(state).filter(Boolean).length;
+        progressPill.textContent = "퀴즈 " + answeredCount + "/5 (" + correctCount + " 정답)";
+
+        if (answeredCount === QUESTIONS.length || forceShowBanner) {
+          const passed = answeredCount === QUESTIONS.length && correctCount >= 4;
+          const pct = Math.round((correctCount / QUESTIONS.length) * 100);
+          gateBanner.className = "gate-banner show " + (passed ? "pass" : "hold");
+
+          if (passed) {
+            gateTitle.textContent = "PASS — PR 승인 준비 완료 (" + correctCount + "/5, " + pct + "%)";
+            gateDesc.textContent =
+              "리프레시 토큰 회전, 패밀리 재사용 탐지, 트랜잭션 커밋 보장, 로그아웃 멱등성, 하네스 검증 원리를 충분히 이해했습니다. 커밋 및 푸시를 진행해도 좋습니다.";
+            gateReviewList.innerHTML = "";
+          } else {
+            gateTitle.textContent = "HOLD — 복습 필요 (" + correctCount + "/5, " + pct + "%)";
+            gateDesc.textContent =
+              "PR 게이트 통과 기준(5문제 중 4문제 이상, 80%+)에 미달했습니다. 아래 항목의 해설 섹션을 복습한 뒤 다시 도전해 주세요.";
+            gateReviewList.innerHTML = "";
+            QUESTIONS.forEach((q) => {
+              if (state[q.id] !== true) {
+                const li = document.createElement("li");
+                const statusText = state[q.id] === false ? "오답" : "미응답";
+                li.innerHTML =
+                  "<strong>Q" + q.id + " (" + statusText + "):</strong> " +
+                  escapeHtml(q.perspective) +
+                  ' — <a href="#' + q.refId + '">' + escapeHtml(q.refLabel) + " 복습하기 →</a>";
+                gateReviewList.appendChild(li);
+              }
+            });
+          }
+        }
+      }
+
+      document.getElementById("grade-all-btn").addEventListener("click", () => {
+        QUESTIONS.forEach((q) => gradeQuestion(q.id));
+        updateProgressAndGate(true);
+        gateBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+
+      document.getElementById("reset-quiz-btn").addEventListener("click", () => {
+        Object.keys(state).forEach((k) => delete state[k]);
+        gateBanner.className = "gate-banner";
+        progressPill.textContent = "퀴즈 0/5";
+        renderQuiz();
+      });
+
+      const readBar = document.getElementById("read-progress");
+      window.addEventListener("scroll", () => {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - doc.clientHeight;
+        const pct = max > 0 ? Math.min(100, (window.scrollY / max) * 100) : 0;
+        readBar.style.width = pct + "%";
+      });
+
+      renderQuiz();
+    })();
+  </script>
+</body>
+</html>

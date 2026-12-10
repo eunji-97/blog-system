@@ -21,6 +21,7 @@ import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -82,6 +83,15 @@ class SecurityFilterTest {
         mockMvc.perform(post("/api/v1/auth/login"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("logged-in"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(post("/api/v1/auth/refresh"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("refreshed"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(post("/api/v1/auth/logout"))
+                .andExpect(status().isNoContent())
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
     }
 
@@ -181,6 +191,16 @@ class SecurityFilterTest {
         @PostMapping("/api/v1/auth/login")
         String login() {
             return "logged-in";
+        }
+
+        @PostMapping("/api/v1/auth/refresh")
+        String refresh() {
+            return "refreshed";
+        }
+
+        @PostMapping("/api/v1/auth/logout")
+        ResponseEntity<Void> logout() {
+            return ResponseEntity.noContent().build();
         }
 
         @GetMapping("/api/v1/members/me")

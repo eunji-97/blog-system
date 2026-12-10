@@ -1,14 +1,21 @@
 package com.blog;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.blog.auth.domain.AuthErrorCode;
+import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.auth.web.request.LoginRequest;
+import com.blog.auth.web.request.LogoutRequest;
+import com.blog.auth.web.request.RefreshTokenRequest;
 import com.blog.member.infrastructure.MemberRepository;
 import com.blog.member.web.request.RegisterMemberRequest;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,66 +37,155 @@ class MemberAuthFlowE2ETest {
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
     private final MemberRepository memberRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
 
     @Autowired
     MemberAuthFlowE2ETest(
-            MockMvc mockMvc, ObjectMapper objectMapper, MemberRepository memberRepository) {
+            MockMvc mockMvc,
+            ObjectMapper objectMapper,
+            MemberRepository memberRepository,
+            RefreshTokenRepository refreshTokenRepository) {
         this.mockMvc = mockMvc;
         this.objectMapper = objectMapper;
         this.memberRepository = memberRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
     }
 
     @BeforeEach
     void setUp() {
+        refreshTokenRepository.deleteAll();
         memberRepository.deleteAll();
     }
 
     @Test
     void completesRegisterLoginAndProfileLookupWithoutCreatingHttpSession() throws Exception {
         String rawPassword = "StrongPassword1!";
-        RegisterMemberRequest registerRequest =
-                new RegisterMemberRequest("  E2E.Member@Blog.COM  ", rawPassword, "이투이1");
+        long memberId = registerStateless("  E2E.Member@Blog.COM  ", rawPassword, "이투이1");
+        JsonNode loginJson = loginStateless("  e2e.member@BLOG.com ", rawPassword);
 
-        MvcResult registerResult =
+        String accessToken = loginJson.get("accessToken").asString();
+        String tokenType = loginJson.get("tokenType").asString();
+        assertThat(loginJson.get("refreshToken").asString()).isNotBlank();
+        assertThat(loginJson.get("refreshTokenExpiresInSeconds").asLong()).isEqualTo(1_209_600L);
+
+        assertProfileStateless(
+                tokenType, accessToken, memberId, "e2e.member@blog.com", "이투이1", rawPassword);
+    }
+
+    @Test
+    void completesFullRefreshRotationReuseDetectionAndLogoutLifecycleWithoutSession()
+            throws Exception {
+        String rawPassword = "StrongPassword1!";
+        long memberId = registerStateless("lifecycle@blog.com", rawPassword, "수명주기1");
+
+        JsonNode initialLogin = loginStateless("lifecycle@blog.com", rawPassword);
+        String accessToken1 = initialLogin.get("accessToken").asString();
+        String refreshToken1 = initialLogin.get("refreshToken").asString();
+        assertProfileStateless(
+                "Bearer", accessToken1, memberId, "lifecycle@blog.com", "수명주기1", rawPassword);
+
+        MvcResult refreshResult =
+                mockMvc.perform(
+                                post("/api/v1/auth/refresh")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new RefreshTokenRequest(refreshToken1))))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                        .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                        .andExpect(jsonPath("$.expiresInSeconds").value(1800))
+                        .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                        .andExpect(jsonPath("$.refreshTokenExpiresInSeconds").value(1_209_600))
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(refreshResult.getRequest().getSession(false)).isNull();
+
+        JsonNode refreshedJson =
+                objectMapper.readTree(refreshResult.getResponse().getContentAsString());
+        String accessToken2 = refreshedJson.get("accessToken").asString();
+        String refreshToken2 = refreshedJson.get("refreshToken").asString();
+        assertThat(refreshToken2).isNotEqualTo(refreshToken1);
+        assertProfileStateless(
+                "Bearer", accessToken2, memberId, "lifecycle@blog.com", "수명주기1", rawPassword);
+
+        assertRefreshRejectedStateless(refreshToken1, AuthErrorCode.REUSED_REFRESH_TOKEN);
+        assertRefreshRejectedStateless(refreshToken2, AuthErrorCode.REUSED_REFRESH_TOKEN);
+
+        JsonNode reLogin = loginStateless("lifecycle@blog.com", rawPassword);
+        String refreshToken3 = reLogin.get("refreshToken").asString();
+        assertThat(refreshToken3).isNotEqualTo(refreshToken2);
+
+        MvcResult logoutResult =
+                mockMvc.perform(
+                                post("/api/v1/auth/logout")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new LogoutRequest(refreshToken3))))
+                        .andExpect(status().isNoContent())
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(logoutResult.getRequest().getSession(false)).isNull();
+
+        assertRefreshRejectedStateless(refreshToken3, AuthErrorCode.REUSED_REFRESH_TOKEN);
+    }
+
+    private long registerStateless(String email, String rawPassword, String nickname)
+            throws Exception {
+        MvcResult result =
                 mockMvc.perform(
                                 post("/api/v1/members")
                                         .contentType(MediaType.APPLICATION_JSON)
-                                        .content(objectMapper.writeValueAsString(registerRequest)))
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new RegisterMemberRequest(
+                                                                email, rawPassword, nickname))))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.id").isNumber())
-                        .andExpect(jsonPath("$.email").value("e2e.member@blog.com"))
-                        .andExpect(jsonPath("$.nickname").value("이투이1"))
                         .andExpect(jsonPath("$.rawPassword").doesNotExist())
                         .andExpect(jsonPath("$.passwordHash").doesNotExist())
                         .andExpect(cookie().doesNotExist("JSESSIONID"))
                         .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
                         .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+        return objectMapper.readTree(result.getResponse().getContentAsString()).get("id").asLong();
+    }
 
-        JsonNode registerJson =
-                objectMapper.readTree(registerResult.getResponse().getContentAsString());
-        long memberId = registerJson.get("id").asLong();
-
-        LoginRequest loginRequest = new LoginRequest("  e2e.member@BLOG.com ", rawPassword);
-        MvcResult loginResult =
+    private JsonNode loginStateless(String email, String rawPassword) throws Exception {
+        MvcResult result =
                 mockMvc.perform(
                                 post("/api/v1/auth/login")
                                         .contentType(MediaType.APPLICATION_JSON)
-                                        .content(objectMapper.writeValueAsString(loginRequest)))
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new LoginRequest(email, rawPassword))))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.accessToken").isNotEmpty())
                         .andExpect(jsonPath("$.tokenType").value("Bearer"))
                         .andExpect(jsonPath("$.expiresInSeconds").value(1800))
+                        .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                        .andExpect(jsonPath("$.refreshTokenExpiresInSeconds").value(1_209_600))
                         .andExpect(cookie().doesNotExist("JSESSIONID"))
                         .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
                         .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContain(rawPassword);
+        return objectMapper.readTree(body);
+    }
 
-        String loginBody = loginResult.getResponse().getContentAsString();
-        assertThat(loginBody).doesNotContain(rawPassword);
-        JsonNode loginJson = objectMapper.readTree(loginBody);
-        String accessToken = loginJson.get("accessToken").asString();
-        String tokenType = loginJson.get("tokenType").asString();
-
-        MvcResult meResult =
+    private void assertProfileStateless(
+            String tokenType,
+            String accessToken,
+            long memberId,
+            String expectedEmail,
+            String expectedNickname,
+            String rawPassword)
+            throws Exception {
+        MvcResult result =
                 mockMvc.perform(
                                 get("/api/v1/members/me")
                                         .header(
@@ -97,17 +193,33 @@ class MemberAuthFlowE2ETest {
                                                 tokenType + " " + accessToken))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.id").value(memberId))
-                        .andExpect(jsonPath("$.email").value("e2e.member@blog.com"))
-                        .andExpect(jsonPath("$.nickname").value("이투이1"))
+                        .andExpect(jsonPath("$.email").value(expectedEmail))
+                        .andExpect(jsonPath("$.nickname").value(expectedNickname))
                         .andExpect(jsonPath("$.rawPassword").doesNotExist())
                         .andExpect(jsonPath("$.passwordHash").doesNotExist())
                         .andExpect(cookie().doesNotExist("JSESSIONID"))
                         .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
                         .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
+        assertThat(result.getResponse().getContentAsString()).doesNotContain(rawPassword);
+    }
 
-        assertThat(meResult.getResponse().getContentAsString()).doesNotContain(rawPassword);
-        assertThat(registerResult.getRequest().getSession(false)).isNull();
-        assertThat(loginResult.getRequest().getSession(false)).isNull();
-        assertThat(meResult.getRequest().getSession(false)).isNull();
+    private void assertRefreshRejectedStateless(
+            String refreshToken, AuthErrorCode expectedErrorCode) throws Exception {
+        MvcResult result =
+                mockMvc.perform(
+                                post("/api/v1/auth/refresh")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new RefreshTokenRequest(refreshToken))))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.code").value(expectedErrorCode.name()))
+                        .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                        .andExpect(content().string(not(containsString(refreshToken))))
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(result.getRequest().getSession(false)).isNull();
     }
 }

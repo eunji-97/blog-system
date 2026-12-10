@@ -4,7 +4,8 @@ import java.nio.charset.StandardCharsets;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 @ConfigurationProperties(prefix = "security.jwt")
-public record JwtProperties(String secret, long accessTokenExpirationSeconds) {
+public record JwtProperties(
+        String secret, long accessTokenExpirationSeconds, long refreshTokenExpirationSeconds) {
 
     public static final int MIN_SECRET_BYTES = 32;
 
@@ -15,12 +16,17 @@ public record JwtProperties(String secret, long accessTokenExpirationSeconds) {
         if (accessTokenExpirationSeconds <= 0) {
             throw new IllegalArgumentException("액세스 토큰 만료 시간은 1초 이상이어야 합니다.");
         }
+        if (refreshTokenExpirationSeconds <= 0) {
+            throw new IllegalArgumentException("리프레시 토큰 만료 시간은 1초 이상이어야 합니다.");
+        }
     }
 
     @Override
     public String toString() {
         return "JwtProperties[secret=****, accessTokenExpirationSeconds="
                 + accessTokenExpirationSeconds
+                + ", refreshTokenExpirationSeconds="
+                + refreshTokenExpirationSeconds
                 + "]";
     }
 }

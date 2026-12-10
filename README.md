@@ -34,11 +34,12 @@ AI 에이전트를 활용한 **바이브 코딩(Vibe Coding)**과 **하네스 �
 | **PITest** | 도메인·서비스 로직 변이 테스트를 통한 테스트 결함 탐지력 검증 |
 
 ### 3. 문서 구조 (`docs/`)
-- `docs/domain/`: 보편 언어(Ubiquitous Language), 금지어, 비즈니스 불변식과 강제 위치 ([`01-member.md`](docs/domain/01-member.md))
-- `docs/spec/`: API 명세 및 검증 가능한 인수 조건(AC) ([`01-member-auth.md`](docs/spec/01-member-auth.md))
-- `docs/adr/`: 아키텍처 의사결정 기록 (JWT Stateless, BCrypt, 값 객체 불변식, 계층 구조, DB 프로파일 분리)
-- `docs/plan/`: 단계별 구현·검증 체크리스트 ([`01-member-auth.md`](docs/plan/01-member-auth.md))
+- `docs/domain/`: 보편 언어(Ubiquitous Language), 금지어, 비즈니스 불변식과 강제 위치 ([`01-member.md`](docs/domain/01-member.md), [`02-refresh-token.md`](docs/domain/02-refresh-token.md))
+- `docs/spec/`: API 명세 및 검증 가능한 인수 조건(AC) ([`01-member-auth.md`](docs/spec/01-member-auth.md), [`02-refresh-token.md`](docs/spec/02-refresh-token.md))
+- `docs/adr/`: 아키텍처 의사결정 기록 (JWT Stateless, BCrypt, 값 객체 불변식, 계층 구조, DB 프로파일 분리, Refresh Token Rotation)
+- `docs/plan/`: 단계별 구현·검증 체크리스트 ([`01-member-auth.md`](docs/plan/01-member-auth.md), [`02-refresh-token.md`](docs/plan/02-refresh-token.md))
 - `docs/journal/`: 날짜별 작업 일지, 논의, 트러블슈팅 기록
+- `docs/explain/`: 커밋·PR 전 인지 부채 해소용 오프라인 학습 HTML 문서 (`/explain-diff`)
 
 ---
 
@@ -56,8 +57,9 @@ AI 에이전트를 활용한 **바이브 코딩(Vibe Coding)**과 **하네스 �
 
 ---
 
-## 구현 진행 현황 (1차 MVP: 회원 · 인증)
+## 구현 진행 현황
 
+### 1차 MVP: 회원 · 기본 인증
 - [x] 프로젝트 뼈대 및 6종 품질 하네스(Spotless, Checkstyle, PMD, SpotBugs, ArchUnit, PITest) 구축
 - [x] Phase 1: 회원 도메인 값 객체(`Email`, `RawPassword`, `PasswordHash`, `Nickname`)
 - [x] Phase 2: `Member` JPA 엔티티 및 `MemberRepository`
@@ -65,9 +67,17 @@ AI 에이전트를 활용한 **바이브 코딩(Vibe Coding)**과 **하네스 �
 - [x] Phase 4: Stateless JWT(`JwtTokenProvider`, `JwtAuthenticationFilter`) 및 Spring Security 설정
 - [x] Phase 5: 회원 가입 유스케이스 및 API (`POST /api/v1/members`)
 - [x] Docker MySQL `8.4` 로컬 개발 환경 연동
-- [ ] Phase 6: 회원 로그인 API (`POST /api/v1/auth/login`)
-- [ ] Phase 7: 내 정보 조회 API (`GET /api/v1/members/me`)
-- [ ] Phase 8: 전체 인증 흐름 E2E 통합 검증
+- [x] Phase 6: 회원 로그인 API (`POST /api/v1/auth/login`)
+- [x] Phase 7: 내 정보 조회 API (`GET /api/v1/members/me`)
+- [x] Phase 8: 전체 인증 흐름 E2E 통합 검증
+
+### 2차 확장: 리프레시 토큰 회전(Rotation) · 재사용 탐지 · 로그아웃
+- [x] 설계 문서 작성 (`docs/domain/02-refresh-token.md`, `docs/spec/02-refresh-token.md`, `docs/adr/0006-refresh-token-rotation-jpa.md`, `docs/plan/02-refresh-token.md`)
+- [x] Phase 1: `RefreshTokenHash`, `RefreshToken` JPA 엔티티 및 `RefreshTokenRepository`
+- [x] Phase 2: `RefreshTokenGenerator`(32B `SecureRandom`), `RefreshTokenHasher`(SHA-256) 및 만료 설정(14일)
+- [x] Phase 3: `AuthService` 로그인 확장, 토큰 회전·패밀리 재사용 탐지(`noRollbackFor = AuthException.class`) 및 멱등 로그아웃
+- [x] Phase 4: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout` 웹 API 및 `SecurityConfig` 확장
+- [x] Phase 5: 전체 리프레시 토큰 수명주기 E2E 통합 검증 (10단계 무세션 검증)
 
 ---
 

@@ -15,3 +15,4 @@ security:
   jwt:
     secret: ${JWT_SECRET:replace-with-local-jwt-secret-at-least-32-bytes}
     access-token-expiration-seconds: 1800
+    refresh-token-expiration-seconds: 1209600

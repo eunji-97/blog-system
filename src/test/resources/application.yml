@@ -17,3 +17,4 @@ security:
   jwt:
     secret: test-only-jwt-signing-secret-key-32bytes!
     access-token-expiration-seconds: 1800
+    refresh-token-expiration-seconds: 1209600

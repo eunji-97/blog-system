@@ -23,10 +23,12 @@ class JwtTokenProviderTest {
     private static final String SECRET = "test-only-jwt-signing-secret-key-32bytes!";
     private static final String OTHER_SECRET = "other-jwt-signing-secret-key-32bytes-!!";
     private static final long EXPIRATION_SECONDS = 1800L;
+    private static final long REFRESH_EXPIRATION_SECONDS = 1_209_600L;
 
     @Test
     void createsAndExtractsMemberIdFromValidAccessToken() {
-        JwtProperties properties = new JwtProperties(SECRET, EXPIRATION_SECONDS);
+        JwtProperties properties =
+                new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS);
         JwtTokenProvider provider = new JwtTokenProvider(properties);
 
         String token = provider.createAccessToken(42L);
@@ -39,7 +41,8 @@ class JwtTokenProviderTest {
     @Test
     void rejectsNullMemberIdWhenCreatingAccessToken() {
         JwtTokenProvider provider =
-                new JwtTokenProvider(new JwtProperties(SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
 
         assertThatThrownBy(() -> provider.createAccessToken(null))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -47,7 +50,8 @@ class JwtTokenProviderTest {
 
     @Test
     void acceptsTokenBeforeExpirationAndRejectsAfterExpiration() {
-        JwtProperties properties = new JwtProperties(SECRET, EXPIRATION_SECONDS);
+        JwtProperties properties =
+                new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS);
         Instant issuedAt = Instant.parse("2026-12-09T00:00:00Z");
         JwtTokenProvider issuer =
                 JwtTokenProvider.withClock(properties, Clock.fixed(issuedAt, ZoneOffset.UTC));
@@ -76,9 +80,12 @@ class JwtTokenProviderTest {
     @Test
     void rejectsTokenSignedWithDifferentSecret() {
         JwtTokenProvider otherProvider =
-                new JwtTokenProvider(new JwtProperties(OTHER_SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(
+                                OTHER_SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
         JwtTokenProvider verifier =
-                new JwtTokenProvider(new JwtProperties(SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
         String forgedToken = otherProvider.createAccessToken(1L);
 
         assertThatThrownBy(() -> verifier.extractMemberId(forgedToken))
@@ -94,7 +101,8 @@ class JwtTokenProviderTest {
     @Test
     void rejectsTamperedToken() {
         JwtTokenProvider provider =
-                new JwtTokenProvider(new JwtProperties(SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
         String token = provider.createAccessToken(1L);
         String tampered = token.substring(0, token.length() - 2) + "xx";
 
@@ -109,7 +117,8 @@ class JwtTokenProviderTest {
     @Test
     void rejectsNullAccessToken() {
         JwtTokenProvider provider =
-                new JwtTokenProvider(new JwtProperties(SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
 
         assertThatThrownBy(() -> provider.extractMemberId(null))
                 .isInstanceOf(AuthException.class)
@@ -123,7 +132,8 @@ class JwtTokenProviderTest {
     @ValueSource(strings = {"", "   ", "not-a-jwt", "a.b.c"})
     void rejectsBlankOrMalformedAccessToken(String invalidToken) {
         JwtTokenProvider provider =
-                new JwtTokenProvider(new JwtProperties(SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
 
         assertThatThrownBy(() -> provider.extractMemberId(invalidToken))
                 .isInstanceOf(AuthException.class)
@@ -136,7 +146,8 @@ class JwtTokenProviderTest {
     @Test
     void rejectsSignedTokenWithNonNumericSubject() {
         JwtTokenProvider provider =
-                new JwtTokenProvider(new JwtProperties(SECRET, EXPIRATION_SECONDS));
+                new JwtTokenProvider(
+                        new JwtProperties(SECRET, EXPIRATION_SECONDS, REFRESH_EXPIRATION_SECONDS));
         SecretKey key = Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8));
         Instant now = Instant.now();
         String nonNumericSubjectToken =

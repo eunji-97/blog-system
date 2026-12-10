@@ -2,11 +2,20 @@ package com.blog.auth.web.response;
 
 import com.blog.auth.application.LoginResult;
 
-public record LoginResponse(String accessToken, String tokenType, long expiresInSeconds) {
+public record LoginResponse(
+        String accessToken,
+        String tokenType,
+        long expiresInSeconds,
+        String refreshToken,
+        long refreshTokenExpiresInSeconds) {
 
     public static LoginResponse from(LoginResult result) {
         return new LoginResponse(
-                result.accessToken(), result.tokenType(), result.expiresInSeconds());
+                result.accessToken(),
+                result.tokenType(),
+                result.expiresInSeconds(),
+                result.refreshToken(),
+                result.refreshTokenExpiresInSeconds());
     }
 
     @Override
@@ -15,6 +24,8 @@ public record LoginResponse(String accessToken, String tokenType, long expiresIn
                 + tokenType
                 + ", expiresInSeconds="
                 + expiresInSeconds
+                + ", refreshToken=****, refreshTokenExpiresInSeconds="
+                + refreshTokenExpiresInSeconds
                 + "]";
     }
 }

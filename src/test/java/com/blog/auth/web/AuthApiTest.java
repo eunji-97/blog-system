@@ -10,7 +10,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.blog.auth.domain.AuthErrorCode;
+import com.blog.auth.domain.RefreshToken;
 import com.blog.auth.infrastructure.JwtTokenProvider;
+import com.blog.auth.infrastructure.RefreshTokenHasher;
+import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.auth.web.request.LoginRequest;
 import com.blog.auth.web.response.LoginResponse;
 import com.blog.member.domain.Email;
@@ -36,6 +39,8 @@ class AuthApiTest {
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
     private final MemberRepository memberRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenHasher refreshTokenHasher;
     private final JwtTokenProvider jwtTokenProvider;
 
     @Autowired
@@ -43,22 +48,29 @@ class AuthApiTest {
             MockMvc mockMvc,
             ObjectMapper objectMapper,
             MemberRepository memberRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            RefreshTokenHasher refreshTokenHasher,
             JwtTokenProvider jwtTokenProvider) {
         this.mockMvc = mockMvc;
         this.objectMapper = objectMapper;
         this.memberRepository = memberRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.refreshTokenHasher = refreshTokenHasher;
         this.jwtTokenProvider = jwtTokenProvider;
     }
 
     @BeforeEach
     void setUp() {
+        refreshTokenRepository.deleteAll();
         memberRepository.deleteAll();
     }
 
     @Test
     void masksSensitiveFieldsInLoginDtoToString() {
         LoginRequest request = new LoginRequest("member@blog.com", "Strong1!");
-        LoginResponse response = new LoginResponse("secret-jwt-token", "Bearer", 1800L);
+        LoginResponse response =
+                new LoginResponse(
+                        "secret-jwt-token", "Bearer", 1800L, "secret-refresh-token", 1_209_600L);
 
         assertThat(request.toString())
                 .contains("member@blog.com")
@@ -68,7 +80,10 @@ class AuthApiTest {
                 .contains("accessToken=****")
                 .contains("tokenType=Bearer")
                 .contains("expiresInSeconds=1800")
-                .doesNotContain("secret-jwt-token");
+                .contains("refreshToken=****")
+                .contains("refreshTokenExpiresInSeconds=1209600")
+                .doesNotContain("secret-jwt-token")
+                .doesNotContain("secret-refresh-token");
     }
 
     @Test
@@ -88,6 +103,8 @@ class AuthApiTest {
                         .andExpect(jsonPath("$.accessToken").isNotEmpty())
                         .andExpect(jsonPath("$.tokenType").value("Bearer"))
                         .andExpect(jsonPath("$.expiresInSeconds").value(1800))
+                        .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                        .andExpect(jsonPath("$.refreshTokenExpiresInSeconds").value(1209600))
                         .andExpect(cookie().doesNotExist("JSESSIONID"))
                         .andReturn()
                         .getResponse()
@@ -95,10 +112,19 @@ class AuthApiTest {
 
         JsonNode json = objectMapper.readTree(responseBody);
         String accessToken = json.get("accessToken").asString();
+        String refreshToken = json.get("refreshToken").asString();
         assertThat(jwtTokenProvider.extractMemberId(accessToken)).isEqualTo(stored.getId());
         assertThat(responseBody)
                 .doesNotContain(rawPassword)
                 .doesNotContain(stored.getPasswordHash().value());
+
+        RefreshToken persisted =
+                refreshTokenRepository
+                        .findByTokenHash(refreshTokenHasher.hash(refreshToken))
+                        .orElseThrow();
+        assertThat(persisted.getMemberId()).isEqualTo(stored.getId());
+        assertThat(persisted.getTokenFamily()).isNotBlank();
+        assertThat(persisted.isRevoked()).isFalse();
     }
 
     @Test
