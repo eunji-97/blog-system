@@ -20,6 +20,7 @@ import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.common.exception.ErrorCategory;
 import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
 import com.blog.member.infrastructure.MemberRepository;
@@ -80,7 +81,8 @@ class AuthServiceTest {
     void logsInWithNormalizedEmailIssuesTokensAndStoresRefreshTokenHash() {
         Email normalizedEmail = new Email("member@blog.com");
         Member member = createMember(42L, normalizedEmail);
-        given(memberRepository.findByEmail(normalizedEmail)).willReturn(Optional.of(member));
+        given(memberRepository.findByEmailAndStatus(normalizedEmail, MemberStatus.ACTIVE))
+                .willReturn(Optional.of(member));
         given(passwordEncoder.matches("Strong1!", ENCODED_HASH)).willReturn(true);
 
         LoginResult result = authService.login("  Member@Blog.COM  ", "Strong1!");
@@ -116,8 +118,10 @@ class AuthServiceTest {
         Email missingEmail = new Email("missing@blog.com");
         Email existingEmail = new Email("member@blog.com");
         Member member = createMember(7L, existingEmail);
-        given(memberRepository.findByEmail(missingEmail)).willReturn(Optional.empty());
-        given(memberRepository.findByEmail(existingEmail)).willReturn(Optional.of(member));
+        given(memberRepository.findByEmailAndStatus(missingEmail, MemberStatus.ACTIVE))
+                .willReturn(Optional.empty());
+        given(memberRepository.findByEmailAndStatus(existingEmail, MemberStatus.ACTIVE))
+                .willReturn(Optional.of(member));
         given(passwordEncoder.matches("Wrong1!", ENCODED_HASH)).willReturn(false);
 
         AuthException missingEmailException =
@@ -147,7 +151,7 @@ class AuthServiceTest {
                     assertThat(authException.getCategory()).isEqualTo(ErrorCategory.UNAUTHORIZED);
                 });
 
-        verify(memberRepository, never()).findByEmail(any());
+        verify(memberRepository, never()).findByEmailAndStatus(any(), any());
         verify(passwordEncoder, never()).matches(any(), any());
         verify(refreshTokenRepository, never()).save(any());
     }
@@ -165,7 +169,7 @@ class AuthServiceTest {
                     assertThat(authException.getCategory()).isEqualTo(ErrorCategory.UNAUTHORIZED);
                 });
 
-        verify(memberRepository, never()).findByEmail(any());
+        verify(memberRepository, never()).findByEmailAndStatus(any(), any());
         verify(passwordEncoder, never()).matches(any(), any());
         verify(refreshTokenRepository, never()).save(any());
     }

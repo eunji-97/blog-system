@@ -20,6 +20,9 @@ class MemberTest {
         assertThat(member.getEmail()).isEqualTo(VALID_EMAIL);
         assertThat(member.getPasswordHash()).isEqualTo(VALID_PASSWORD_HASH);
         assertThat(member.getNickname()).isEqualTo(VALID_NICKNAME);
+        assertThat(member.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+        assertThat(member.isWithdrawn()).isFalse();
+        assertThat(member.getWithdrawnAt()).isNull();
     }
 
     @Test

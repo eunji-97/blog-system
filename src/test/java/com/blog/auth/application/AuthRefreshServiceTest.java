@@ -17,6 +17,7 @@ import com.blog.auth.infrastructure.RefreshTokenGenerator;
 import com.blog.auth.infrastructure.RefreshTokenHasher;
 import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.common.exception.ErrorCategory;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.infrastructure.MemberRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -75,7 +76,7 @@ class AuthRefreshServiceTest {
                         42L, existingHash, FIXED_NOW.minusSeconds(60), FIXED_NOW.plusSeconds(3600));
         given(refreshTokenRepository.findByTokenHash(existingHash))
                 .willReturn(Optional.of(existing));
-        given(memberRepository.existsById(42L)).willReturn(true);
+        given(memberRepository.existsByIdAndStatus(42L, MemberStatus.ACTIVE)).willReturn(true);
 
         LoginResult result = authService.refresh(rawRefreshToken);
 
@@ -175,7 +176,7 @@ class AuthRefreshServiceTest {
                         FIXED_NOW.plusSeconds(3600));
         given(refreshTokenRepository.findByTokenHash(existingHash))
                 .willReturn(Optional.of(existing));
-        given(memberRepository.existsById(999L)).willReturn(false);
+        given(memberRepository.existsByIdAndStatus(999L, MemberStatus.ACTIVE)).willReturn(false);
 
         assertThatThrownBy(() -> authService.refresh(rawRefreshToken))
                 .isInstanceOf(AuthException.class)

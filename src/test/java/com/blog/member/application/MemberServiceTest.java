@@ -12,9 +12,13 @@ import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberDomainException;
 import com.blog.member.domain.MemberErrorCode;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
 import com.blog.member.infrastructure.MemberRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +35,7 @@ class MemberServiceTest {
 
     private static final String ENCODED_HASH =
             "$2a$10$exampleBcryptHashStringValue1234567890123456789012";
+    private static final Instant FIXED_NOW = Instant.parse("2026-12-11T02:00:00Z");
 
     @Mock private MemberRepository memberRepository;
     @Mock private PasswordEncoder passwordEncoder;
@@ -40,7 +45,12 @@ class MemberServiceTest {
 
     @BeforeEach
     void setUp() {
-        memberService = new MemberService(memberRepository, passwordEncoder, eventPublisher);
+        memberService =
+                new MemberService(
+                        memberRepository,
+                        passwordEncoder,
+                        eventPublisher,
+                        Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -128,7 +138,8 @@ class MemberServiceTest {
                         new PasswordHash(ENCODED_HASH),
                         new Nickname("블로거1"));
         ReflectionTestUtils.setField(member, "id", 15L);
-        given(memberRepository.findById(15L)).willReturn(Optional.of(member));
+        given(memberRepository.findByIdAndStatus(15L, MemberStatus.ACTIVE))
+                .willReturn(Optional.of(member));
 
         MemberResult result = memberService.findById(15L);
 
@@ -139,7 +150,8 @@ class MemberServiceTest {
 
     @Test
     void rejectsLookupWhenMemberDoesNotExist() {
-        given(memberRepository.findById(999L)).willReturn(Optional.empty());
+        given(memberRepository.findByIdAndStatus(999L, MemberStatus.ACTIVE))
+                .willReturn(Optional.empty());
 
         assertThatThrownBy(() -> memberService.findById(999L))
                 .isInstanceOf(MemberDomainException.class)
@@ -163,6 +175,6 @@ class MemberServiceTest {
                     assertThat(domainException.getCategory()).isEqualTo(ErrorCategory.NOT_FOUND);
                 });
 
-        verify(memberRepository, never()).findById(any());
+        verify(memberRepository, never()).findByIdAndStatus(any(), any());
     }
 }

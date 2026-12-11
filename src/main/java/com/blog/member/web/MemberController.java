@@ -5,12 +5,14 @@ import com.blog.member.application.MemberService;
 import com.blog.member.web.request.ChangeNicknameRequest;
 import com.blog.member.web.request.ChangePasswordRequest;
 import com.blog.member.web.request.RegisterMemberRequest;
+import com.blog.member.web.request.WithdrawMemberRequest;
 import com.blog.member.web.response.MemberResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -53,6 +55,14 @@ public class MemberController {
             @Valid @RequestBody ChangePasswordRequest request) {
         memberService.changePassword(
                 memberId, request.currentRawPassword(), request.newRawPassword());
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> withdraw(
+            @AuthenticationPrincipal Long memberId,
+            @Valid @RequestBody WithdrawMemberRequest request) {
+        memberService.withdraw(memberId, request.currentRawPassword());
         return ResponseEntity.noContent().build();
     }
 }

@@ -12,6 +12,7 @@ import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberDomainException;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.infrastructure.MemberRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -41,7 +42,7 @@ public class AuthService {
         Email email = parseEmailOrReject(rawEmail);
         Member member =
                 memberRepository
-                        .findByEmail(email)
+                        .findByEmailAndStatus(email, MemberStatus.ACTIVE)
                         .orElseThrow(() -> new AuthException(AuthErrorCode.INVALID_CREDENTIALS));
         if (!passwordEncoder.matches(rawPassword, member.getPasswordHash().value())) {
             throw new AuthException(AuthErrorCode.INVALID_CREDENTIALS);
@@ -79,7 +80,7 @@ public class AuthService {
         if (existing.isExpired(now)) {
             throw new AuthException(AuthErrorCode.EXPIRED_REFRESH_TOKEN);
         }
-        if (!memberRepository.existsById(existing.getMemberId())) {
+        if (!memberRepository.existsByIdAndStatus(existing.getMemberId(), MemberStatus.ACTIVE)) {
             refreshTokenRepository.revokeAllByTokenFamily(existing.getTokenFamily());
             throw new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN);
         }

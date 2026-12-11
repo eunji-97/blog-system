@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explain Diff — blog-system 회원 탈퇴 (소프트 삭제 · NULL 비식별화 · 이벤트 기반 토큰 폐기)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --purple: #c084fc;
+      --purple-bg: rgba(192, 132, 252, 0.14);
+      --code-bg: #0b1120;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.98rem; color: #fff; }
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover { color: #fff; background: var(--surface); }
+    .quiz-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .progress-wrap { width: 100%; height: 3px; background: var(--surface); }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--accent), var(--purple));
+      transition: width 0.15s ease;
+    }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 80px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(248, 113, 113, 0.12), rgba(56, 189, 248, 0.12));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: 1.65rem; color: #fff; line-height: 1.3; }
+    .hero p { margin: 0 0 18px; color: var(--muted); font-size: 0.98rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .kpi { background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-family: var(--mono); font-size: 1.22rem; font-weight: 700; margin-top: 4px; color: #fff; }
+    .kpi-value .plus { color: var(--green); }
+    .kpi-value .minus { color: var(--red); }
+
+    section { margin-top: 34px; scroll-margin-top: 84px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .step-tag {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .section-header h2 { margin: 0; font-size: 1.35rem; color: #fff; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.08rem; color: #fff; }
+    .card p { margin: 0 0 12px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.info { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); background: var(--accent-soft); }
+    .badge.good { color: var(--green); border-color: rgba(34, 197, 94, 0.35); background: var(--green-bg); }
+    .badge.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: var(--amber-bg); }
+    .badge.purple { color: var(--purple); border-color: rgba(192, 132, 252, 0.35); background: var(--purple-bg); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; background: var(--surface-2); }
+    td code, p code, li code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+    .stat-plus { color: var(--green); font-family: var(--mono); font-weight: 600; }
+    .stat-minus { color: var(--red); font-family: var(--mono); font-weight: 600; }
+
+    .diagram-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    .diagram-caption { font-size: 0.84rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    .walk-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+      scroll-margin-top: 84px;
+    }
+    .walk-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .walk-title h3 { margin: 0; font-size: 1.1rem; color: #fff; }
+    .file-chip {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .diff-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 0;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+    .diff-line { display: block; padding: 0 14px; white-space: pre; }
+    .diff-add { background: rgba(34, 197, 94, 0.14); color: #86efac; }
+    .diff-del { background: rgba(248, 113, 113, 0.15); color: #fca5a5; }
+    .diff-hunk { color: var(--accent); background: rgba(56, 189, 248, 0.08); margin: 4px 0; }
+    .diff-ctx { color: #cbd5e1; }
+
+    .callout {
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      border-left: 4px solid var(--accent);
+      background: var(--surface-2);
+    }
+    .callout.warn { border-left-color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+    .callout.sec { border-left-color: var(--purple); background: rgba(192, 132, 252, 0.08); }
+    .callout.good { border-left-color: var(--green); background: rgba(34, 197, 94, 0.08); }
+    .callout-title { font-weight: 700; margin-bottom: 4px; color: #fff; }
+
+    .quiz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .quiz-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .quiz-num { font-family: var(--mono); font-weight: 700; color: var(--accent); font-size: 0.86rem; }
+    .quiz-aspect {
+      font-size: 0.78rem;
+      color: var(--purple);
+      background: var(--purple-bg);
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+    .quiz-q { font-size: 1.02rem; font-weight: 600; color: #fff; margin: 0 0 12px; }
+    .options { display: grid; gap: 8px; }
+    .opt-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .opt-label:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .opt-label input { margin-top: 4px; accent-color: var(--accent); }
+    .opt-label.correct-choice { border-color: var(--green); background: var(--green-bg); }
+    .opt-label.wrong-choice { border-color: var(--red); background: var(--red-bg); }
+
+    .quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+    .btn {
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: #fff; }
+
+    .feedback {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      font-size: 0.91rem;
+      border: 1px solid var(--border);
+    }
+    .feedback.show { display: block; }
+    .feedback.ok { background: var(--green-bg); border-color: rgba(34, 197, 94, 0.45); }
+    .feedback.ng { background: var(--red-bg); border-color: rgba(248, 113, 113, 0.45); }
+    .feedback a { color: var(--accent); font-weight: 600; }
+
+    .gate-banner {
+      display: none;
+      border-radius: 14px;
+      padding: 22px;
+      margin-top: 20px;
+      border: 2px solid var(--border);
+    }
+    .gate-banner.show { display: block; }
+    .gate-banner.pass { background: rgba(34, 197, 94, 0.12); border-color: var(--green); }
+    .gate-banner.hold { background: rgba(251, 191, 36, 0.12); border-color: var(--amber); }
+    .gate-banner h3 { margin: 0 0 8px; font-size: 1.25rem; color: #fff; }
+    .gate-banner ul { margin: 10px 0 0; padding-left: 20px; }
+    .gate-banner a { color: var(--accent); font-weight: 600; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    li { margin-bottom: 6px; }
+    footer {
+      margin-top: 50px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">EXPLAIN-DIFF</span>
+        <span>blog-system · 회원 탈퇴 (Phase 0–3)</span>
+      </div>
+      <nav class="nav-links" aria-label="문서 목차">
+        <a href="#context">1. 맥락</a>
+        <a href="#intuition">2. 직관</a>
+        <a href="#walkthrough">3. 해설</a>
+        <a href="#quiz">4. PR 게이트 퀴즈</a>
+        <span id="quiz-pill" class="quiz-pill">퀴즈 0/5 완료</span>
+      </nav>
+    </div>
+    <div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>회원 탈퇴: 소프트 삭제 · NULL 비식별화 · 이벤트 기반 전 기기 토큰 폐기</h1>
+      <p>
+        인증된 회원이 현재 원문 비밀번호를 재확인한 뒤 안전하게 탈퇴할 수 있도록
+        <code>DELETE /api/v1/members/me</code> 유스케이스를 구현한 변경분입니다.
+        향후 게시글·댓글 참조 무결성을 보존하면서도 개인정보를 완전히 제거하고 동일 이메일·닉네임 재가입을 허용합니다.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">변경 파일 수</div>
+          <div class="kpi-value">28개 <span style="font-size:0.76rem;color:var(--muted);">(수정 17 · 신규 11)</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">코드/문서 증감</div>
+          <div class="kpi-value"><span class="plus">+1,259</span> / <span class="minus">-37</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">품질 게이트</div>
+          <div class="kpi-value" style="color:var(--green);">33 테스트 · 경고 0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">PITest 변이 탐지</div>
+          <div class="kpi-value" style="color:var(--accent);">156/159 (98%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 섹션 1: 맥락 -->
+    <section id="context">
+      <div class="section-header">
+        <span class="step-tag">SECTION 1</span>
+        <h2>맥락 (Context)</h2>
+      </div>
+
+      <div class="card">
+        <h3>해결하는 문제와 변경 배경</h3>
+        <p>
+          기존 <code>blog-system</code>은 회원 가입, 로그인, 리프레시 토큰 회전·재사용 탐지·로그아웃, 내 정보 조회, 닉네임 수정, 비밀번호 수정까지 지원했으나
+          <strong>회원 탈퇴(Member Withdrawal)</strong> 수명주기 종료 기능이 없었습니다.
+        </p>
+        <p>
+          블로그 도메인에서는 향후 게시글·댓글이 <code>members.id</code>를 참조할 예정이므로 물리 삭제(Hard Delete) 시 외래 키 참조 무결성과 탈퇴 감사 시각이 깨질 위험이 있습니다.
+          반면 단순 플래그 소프트 삭제만 적용하면 탈퇴한 회원의 이메일·닉네임·비밀번호 해시가 데이터베이스에 남고 동일 이메일·닉네임으로 재가입할 수 없습니다.
+          이 변경분은 <strong>소프트 삭제(<code>MemberStatus.WITHDRAWN</code> + UTC <code>withdrawnAt</code>)와 <code>NULL</code> 비식별화</strong>를 결합하여 두 요구사항을 동시에 충족합니다.
+        </p>
+        <div class="badge-row">
+          <span class="badge info">Domain: 04-member-withdrawal.md (R25–R30)</span>
+          <span class="badge good">Spec: 04-member-withdrawal.md (AC47–AC57)</span>
+          <span class="badge purple">ADR-0008: 소프트 삭제 · NULL 비식별화 · 이벤트 폐기</span>
+          <span class="badge warn">ADR-0004: auth → member 단방향 의존 유지</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>변경된 파일 요약 (총 28개 파일 · +1,259 / -37줄)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>분류</th>
+              <th>파일 경로</th>
+              <th>변경 역할</th>
+              <th>증감</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/domain/MemberStatus.java</code> <span class="badge good">신규</span></td>
+              <td>회원 상태 열거형(<code>ACTIVE</code>, <code>WITHDRAWN</code>) 정의</td>
+              <td><span class="stat-plus">+6</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/domain/MemberErrorCode.java</code></td>
+              <td><code>ALREADY_WITHDRAWN</code>(<code>409 Conflict</code>) 에러 코드 추가</td>
+              <td><span class="stat-plus">+2</span> / <span class="stat-minus">-1</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/domain/Member.java</code></td>
+              <td><code>status</code>·<code>withdrawnAt</code> 필드, 개인정보 컬럼 <code>NULL</code> 허용, <code>withdraw(Instant)</code> 및 탈퇴 상태 변경 차단</td>
+              <td><span class="stat-plus">+41</span> / <span class="stat-minus">-4</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/infrastructure/MemberRepository.java</code></td>
+              <td>활성 회원 전용 조회(<code>findByIdAndStatus</code>, <code>findByEmailAndStatus</code>, <code>existsByIdAndStatus</code>)</td>
+              <td><span class="stat-plus">+7</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/application/MemberWithdrawnEvent.java</code> <span class="badge good">신규</span></td>
+              <td>탈퇴 완료 도메인 이벤트 레코드(<code>memberId</code> 비어 있지 않음 검증)</td>
+              <td><span class="stat-plus">+10</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/application/MemberService.java</code></td>
+              <td><code>Clock</code> 주입, 활성 회원 조회 통일(<code>findActiveMemberOrThrow</code>), <code>withdraw()</code> 유스케이스 구현</td>
+              <td><span class="stat-plus">+21</span> / <span class="stat-minus">-5</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/web/request/WithdrawMemberRequest.java</code> <span class="badge good">신규</span></td>
+              <td><code>currentRawPassword</code> <code>@NotBlank</code> 검증 및 <code>toString()</code> 마스킹 DTO</td>
+              <td><span class="stat-plus">+12</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/member/web/MemberController.java</code></td>
+              <td><code>DELETE /api/v1/members/me</code> (<code>204 No Content</code>) 엔드포인트 추가</td>
+              <td><span class="stat-plus">+10</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/auth/application/RefreshTokenRevocationEventListener.java</code></td>
+              <td><code>MemberWithdrawnEvent</code> 동기 구독 리스너(<code>onMemberWithdrawn</code>) 추가</td>
+              <td><span class="stat-plus">+6</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로덕션</span></td>
+              <td><code>src/main/java/com/blog/auth/application/AuthService.java</code></td>
+              <td>로그인·리프레시 재발급 경로를 <code>MemberStatus.ACTIVE</code> 기준으로 강화</td>
+              <td><span class="stat-plus">+3</span> / <span class="stat-minus">-2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge good">테스트</span></td>
+              <td>신규 3개(<code>MemberWithdrawalTest</code>, <code>MemberWithdrawalServiceTest</code>, <code>MemberWithdrawalApiTest</code>) + 기존 9개 갱신(<code>MemberAuthFlowE2ETest</code>, <code>MemberRepositoryTest</code> 등)</td>
+              <td>도메인·JPA·서비스·API·E2E 전 계층 정상/예외 경로 검증 (<code>AC47</code>–<code>AC57</code>)</td>
+              <td><span class="stat-plus">+835</span> / <span class="stat-minus">-25</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge purple">문서</span></td>
+              <td><code>docs/domain/04-member-withdrawal.md</code>, <code>docs/spec/04-member-withdrawal.md</code>, <code>docs/adr/0008-*.md</code>, <code>docs/plan/04-member-withdrawal.md</code>, <code>docs/journal/2026-12-10.md</code>, <code>docs/journal/2026-12-11.md</code></td>
+              <td>보편 언어·불변식(`R25`–`R30`)·인수 조건(`AC47`–`AC57`)·ADR·계획·일지 일관성 기록</td>
+              <td><span class="stat-plus">+306</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 섹션 2: 직관 -->
+    <section id="intuition">
+      <div class="section-header">
+        <span class="step-tag">SECTION 2</span>
+        <h2>직관 (Intuition)</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>핵심 아이디어 1: 소프트 삭제 + NULL 비식별화</h3>
+          <p>
+            회원 행(<code>members.id</code>)과 <code>status = WITHDRAWN</code>, <code>withdrawn_at</code>은 남겨 감사 이력과 향후 외래 키 참조를 유지합니다.
+            동시에 개인정보 3종(<code>email</code>, <code>nickname</code>, <code>password_hash</code>)을 <code>NULL</code>로 초기화합니다.
+          </p>
+          <p>
+            SQL 표준(MySQL 및 H2 <code>MODE=MySQL</code>)에서 <code>UNIQUE</code> 제약조건은 <strong>다수의 <code>NULL</code> 행 공존</strong>을 허용하므로,
+            2명 이상 탈퇴해도 제약 충돌이 발생하지 않고 탈퇴한 회원의 기존 이메일·닉네임은 즉시 신규 가입에 재사용할 수 있습니다.
+          </p>
+        </div>
+        <div class="card">
+          <h3>핵심 아이디어 2: 타입 기반 동기 이벤트 + 활성 조회 이중 방어</h3>
+          <p>
+            <code>MemberService.withdraw()</code>는 현재 비밀번호를 검증하고 회원을 비식별화한 직후 <code>MemberWithdrawnEvent(memberId)</code>를 발행합니다.
+            Spring은 파라미터 타입으로 <code>RefreshTokenRevocationEventListener.onMemberWithdrawn</code>을 정확히 찾아 <strong>같은 스레드·같은 트랜잭션</strong>에서 전 기기 리프레시 토큰을 일괄 폐기합니다.
+          </p>
+          <p>
+            여기에 더해 <code>MemberService</code>와 <code>AuthService</code> 모두 <code>MemberStatus.ACTIVE</code> 조건으로만 조회하도록 통일해 탈퇴 회원의 로그인, 재발급, 기존 액세스 토큰 API 접근을 이중으로 차단합니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 250" width="100%" height="auto" role="img" aria-label="회원 탈퇴 전후 데이터 구조와 재가입 흐름">
+          <defs>
+            <marker id="arrowBlue" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#22c55e" />
+            </marker>
+          </defs>
+          <!-- Before -->
+          <rect x="14" y="18" width="285" height="214" rx="12" fill="#162033" stroke="#334155" stroke-width="1.5" />
+          <text x="30" y="45" fill="#94a3b8" font-size="12" font-weight="700">BEFORE (탈퇴 전 활성 회원)</text>
+          <rect x="30" y="60" width="253" height="150" rx="8" fill="#0f172a" stroke="#38bdf8" stroke-width="1.2" />
+          <text x="44" y="84" fill="#38bdf8" font-family="monospace" font-size="13" font-weight="700">members (id = 1)</text>
+          <text x="44" y="108" fill="#e2e8f0" font-family="monospace" font-size="12">status       = ACTIVE</text>
+          <text x="44" y="128" fill="#e2e8f0" font-family="monospace" font-size="12">withdrawn_at = NULL</text>
+          <text x="44" y="148" fill="#86efac" font-family="monospace" font-size="12">email        = member@blog.com</text>
+          <text x="44" y="168" fill="#86efac" font-family="monospace" font-size="12">nickname     = 블로거1</text>
+          <text x="44" y="188" fill="#fbbf24" font-family="monospace" font-size="12">password_hash= $2a$10$...</text>
+
+          <!-- Arrow 1 -->
+          <line x1="299" y1="125" x2="345" y2="125" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrowBlue)" />
+          <text x="302" y="104" fill="#38bdf8" font-size="11" font-weight="700">DELETE</text>
+          <text x="302" y="118" fill="#94a3b8" font-size="10">/me</text>
+
+          <!-- After Withdrawal -->
+          <rect x="352" y="18" width="290" height="214" rx="12" fill="#162033" stroke="#f87171" stroke-width="1.5" />
+          <text x="368" y="45" fill="#fca5a5" font-size="12" font-weight="700">AFTER (소프트 삭제 + NULL 비식별화)</text>
+          <rect x="368" y="60" width="258" height="150" rx="8" fill="#0f172a" stroke="#f87171" stroke-width="1.2" />
+          <text x="382" y="84" fill="#fca5a5" font-family="monospace" font-size="13" font-weight="700">members (id = 1 보존)</text>
+          <text x="382" y="108" fill="#fca5a5" font-family="monospace" font-size="12">status       = WITHDRAWN</text>
+          <text x="382" y="128" fill="#e2e8f0" font-family="monospace" font-size="12">withdrawn_at = 2026-12-11T02:30Z</text>
+          <text x="382" y="148" fill="#94a3b8" font-family="monospace" font-size="12">email        = NULL (UNIQUE 해제)</text>
+          <text x="382" y="168" fill="#94a3b8" font-family="monospace" font-size="12">nickname     = NULL (UNIQUE 해제)</text>
+          <text x="382" y="188" fill="#94a3b8" font-family="monospace" font-size="12">password_hash= NULL (해시 파기)</text>
+
+          <!-- Arrow 2 -->
+          <line x1="642" y1="125" x2="688" y2="125" stroke="#22c55e" stroke-width="2" marker-end="url(#arrowGreen)" />
+          <text x="647" y="104" fill="#22c55e" font-size="11" font-weight="700">재가입</text>
+          <text x="645" y="118" fill="#94a3b8" font-size="10">201 OK</text>
+
+          <!-- Re-registered -->
+          <rect x="695" y="18" width="271" height="214" rx="12" fill="#162033" stroke="#22c55e" stroke-width="1.5" />
+          <text x="711" y="45" fill="#86efac" font-size="12" font-weight="700">RE-REGISTER (동일 값 신규 가입)</text>
+          <rect x="711" y="60" width="239" height="150" rx="8" fill="#0f172a" stroke="#22c55e" stroke-width="1.2" />
+          <text x="725" y="84" fill="#86efac" font-family="monospace" font-size="13" font-weight="700">members (id = 2 신규)</text>
+          <text x="725" y="108" fill="#e2e8f0" font-family="monospace" font-size="12">status       = ACTIVE</text>
+          <text x="725" y="128" fill="#e2e8f0" font-family="monospace" font-size="12">withdrawn_at = NULL</text>
+          <text x="725" y="148" fill="#86efac" font-family="monospace" font-size="12">email        = member@blog.com</text>
+          <text x="725" y="168" fill="#86efac" font-family="monospace" font-size="12">nickname     = 블로거1</text>
+          <text x="725" y="188" fill="#fbbf24" font-family="monospace" font-size="12">password_hash= $2a$10$new...</text>
+        </svg>
+        <div class="diagram-caption">그림 1. <code>members</code> 행 ID를 보존한 채 개인정보를 <code>NULL</code> 비식별화하여 UNIQUE 제약 충돌 없이 재가입을 허용하는 구조</div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 220" width="100%" height="auto" role="img" aria-label="트랜잭션 경계와 이벤트 기반 리프레시 토큰 일괄 폐기 흐름">
+          <defs>
+            <marker id="arrW" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#c084fc" />
+            </marker>
+            <marker id="arrA" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+          </defs>
+          <!-- Transaction boundary -->
+          <rect x="205" y="14" width="755" height="192" rx="14" fill="rgba(56,189,248,0.06)" stroke="#38bdf8" stroke-dasharray="6 4" stroke-width="1.5" />
+          <text x="220" y="36" fill="#38bdf8" font-size="12" font-weight="700">단일 @Transactional 경계 (동기 실행 → 원자적 커밋/롤백)</text>
+
+          <!-- Controller -->
+          <rect x="16" y="64" width="155" height="86" rx="10" fill="#1e293b" stroke="#334155" />
+          <text x="30" y="90" fill="#fff" font-size="12" font-weight="700">MemberController</text>
+          <text x="30" y="110" fill="#fca5a5" font-family="monospace" font-size="11">DELETE /members/me</text>
+          <text x="30" y="130" fill="#94a3b8" font-size="11">@Valid DTO 검증</text>
+
+          <line x1="171" y1="107" x2="222" y2="107" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrA)" />
+
+          <!-- MemberService -->
+          <rect x="228" y="54" width="230" height="132" rx="10" fill="#1e293b" stroke="#22c55e" />
+          <text x="242" y="78" fill="#86efac" font-size="12" font-weight="700">MemberService.withdraw()</text>
+          <text x="242" y="99" fill="#e2e8f0" font-size="11">1. 공백 차단 &amp; 활성 회원 조회</text>
+          <text x="242" y="118" fill="#e2e8f0" font-size="11">2. PasswordEncoder.matches()</text>
+          <text x="242" y="137" fill="#e2e8f0" font-size="11">3. member.withdraw(clock.instant())</text>
+          <text x="242" y="156" fill="#c084fc" font-size="11">4. publishEvent(MemberWithdrawnEvent)</text>
+          <text x="242" y="175" fill="#94a3b8" font-size="10">슬라이스: com.blog.member</text>
+
+          <line x1="458" y1="120" x2="528" y2="120" stroke="#c084fc" stroke-width="2" marker-end="url(#arrW)" />
+          <text x="464" y="102" fill="#c084fc" font-size="10" font-weight="700">타입 매칭</text>
+          <text x="463" y="114" fill="#94a3b8" font-size="9">동기 디스패치</text>
+
+          <!-- Listener -->
+          <rect x="535" y="54" width="215" height="132" rx="10" fill="#1e293b" stroke="#c084fc" />
+          <text x="548" y="78" fill="#c084fc" font-size="12" font-weight="700">RefreshTokenRevocation</text>
+          <text x="548" y="95" fill="#c084fc" font-size="12" font-weight="700">EventListener</text>
+          <text x="548" y="119" fill="#e2e8f0" font-family="monospace" font-size="11">@EventListener</text>
+          <text x="548" y="137" fill="#e2e8f0" font-family="monospace" font-size="11">onMemberWithdrawn(...)</text>
+          <text x="548" y="175" fill="#94a3b8" font-size="10">슬라이스: com.blog.auth → member</text>
+
+          <line x1="750" y1="120" x2="788" y2="120" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrA)" />
+
+          <!-- Repository -->
+          <rect x="795" y="64" width="150" height="110" rx="10" fill="#0f172a" stroke="#38bdf8" />
+          <text x="808" y="90" fill="#fff" font-size="12" font-weight="700">RefreshToken</text>
+          <text x="808" y="106" fill="#fff" font-size="12" font-weight="700">Repository</text>
+          <text x="808" y="130" fill="#fbbf24" font-family="monospace" font-size="10">revokeAllBy</text>
+          <text x="808" y="144" fill="#fbbf24" font-family="monospace" font-size="10">MemberId(id)</text>
+          <text x="808" y="164" fill="#94a3b8" font-size="10">전 기기 토큰 폐기</text>
+        </svg>
+        <div class="diagram-caption">그림 2. <code>auth → member</code> 단방향 패키지 경계(ArchUnit <code>NO_PACKAGE_CYCLES</code>)를 지키면서 탈퇴와 전 기기 토큰 폐기를 단일 트랜잭션으로 커밋하는 흐름</div>
+      </div>
+    </section>
+
+    <!-- 섹션 3: 해설 -->
+    <section id="walkthrough">
+      <div class="section-header">
+        <span class="step-tag">SECTION 3</span>
+        <h2>해설 (Walkthrough)</h2>
+      </div>
+
+      <!-- Block 1 -->
+      <article id="walk-1" class="walk-block">
+        <div class="walk-title">
+          <h3>1. 도메인 상태 전이 · 개인정보 NULL 비식별화 · 탈퇴 후 변경 차단</h3>
+          <span class="file-chip">MemberStatus.java · MemberErrorCode.java · Member.java</span>
+        </div>
+        <p>
+          <code>Member</code> 엔티티는 생성 시점에 <code>status = MemberStatus.ACTIVE</code>로 초기화되며 <code>withdrawnAt</code>은 <code>null</code>을 유지합니다(<code>R25</code>).
+          <code>withdraw(Instant withdrawnAt)</code>는 활성 상태 여부와 탈퇴 시각 비어 있지 않음을 검증한 뒤 상태를 <code>WITHDRAWN</code>으로 전이하고
+          <code>email</code>, <code>nickname</code>, <code>passwordHash</code>를 <code>null</code>로 초기화합니다(<code>R26</code>, <code>R27</code>).
+          또한 <code>changeNickname()</code>과 <code>changePassword()</code>에도 <code>ensureActive()</code>를 배치해 도메인 모델이 스스로 불변식을 강제합니다.
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ Member.java — 컬럼 NULL 허용 및 상태/탈퇴 시각 필드 추가 @@</span>
+          <span class="diff-line diff-del">-@ToString(of = {"id", "email", "nickname"})</span>
+          <span class="diff-line diff-add">+@ToString(of = {"id", "email", "nickname", "status", "withdrawnAt"})</span>
+          <span class="diff-line diff-ctx"> public class Member {</span>
+          <span class="diff-line diff-add">+    private static final int STATUS_MAX_LENGTH = 20;</span>
+          <span class="diff-line diff-ctx"> ...</span>
+          <span class="diff-line diff-del">-    column = @Column(name = "email", nullable = false, length = Email.MAX_LENGTH))</span>
+          <span class="diff-line diff-add">+    column = @Column(name = "email", nullable = true, length = Email.MAX_LENGTH))</span>
+          <span class="diff-line diff-add">+</span>
+          <span class="diff-line diff-add">+    @Enumerated(EnumType.STRING)</span>
+          <span class="diff-line diff-add">+    @Column(name = "status", nullable = false, length = STATUS_MAX_LENGTH)</span>
+          <span class="diff-line diff-add">+    private MemberStatus status;</span>
+          <span class="diff-line diff-add">+</span>
+          <span class="diff-line diff-add">+    @Column(name = "withdrawn_at", nullable = true)</span>
+          <span class="diff-line diff-add">+    private Instant withdrawnAt;</span>
+          <span class="diff-line diff-hunk">@@ Member.java — 단방향 상태 전이 및 개인정보 비식별화 @@</span>
+          <span class="diff-line diff-add">+    @SuppressWarnings("PMD.NullAssignment")</span>
+          <span class="diff-line diff-add">+    public void withdraw(Instant withdrawnAt) {</span>
+          <span class="diff-line diff-add">+        ensureActive();</span>
+          <span class="diff-line diff-add">+        if (withdrawnAt == null) {</span>
+          <span class="diff-line diff-add">+            throw new IllegalArgumentException("탈퇴 시각은 비어 있을 수 없습니다.");</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+        this.status = MemberStatus.WITHDRAWN;</span>
+          <span class="diff-line diff-add">+        this.withdrawnAt = withdrawnAt;</span>
+          <span class="diff-line diff-add">+        this.email = null;</span>
+          <span class="diff-line diff-add">+        this.nickname = null;</span>
+          <span class="diff-line diff-add">+        this.passwordHash = null;</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+</span>
+          <span class="diff-line diff-add">+    private void ensureActive() {</span>
+          <span class="diff-line diff-add">+        if (isWithdrawn()) {</span>
+          <span class="diff-line diff-add">+            throw new MemberDomainException(MemberErrorCode.ALREADY_WITHDRAWN);</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout warn">
+          <div class="callout-title">설계 트레이드오프 · 정적 분석 주의점</div>
+          <ul>
+            <li><strong>치환 문자열 대신 <code>NULL</code> 비식별화를 선택한 이유</strong>: <code>Nickname</code> 값 객체는 완성형 한글·숫자 2~20자만 허용하므로(<code>R10</code>, <code>R11</code>), <code>탈퇴회원1</code> 같은 치환 문자열을 넣으면 실제 신규 회원의 닉네임과 우연히 충돌할 위험이 있습니다. <code>NULL</code> 비식별화는 값 객체 불변식을 전혀 건드리지 않고 Hibernate 재조회 시에도 Embeddable 필드를 안전하게 <code>null</code>로 복원합니다.</li>
+            <li><strong><code>@SuppressWarnings("PMD.NullAssignment")</code> 최소 범위 억제</strong>: 생성자의 불필요한 <code>this.withdrawnAt = null</code>은 제거하고, 의도된 개인정보 파기가 일어나는 <code>withdraw()</code> 메서드 단 하나에만 PMD 경고를 억제하여 전역 규칙 완화를 방지했습니다.</li>
+            <li><strong>로컬 MySQL(<code>ddl-auto: update</code>) 주의</strong>: 기존 로컬 DB에 데이터가 남아 있다면 <code>status NOT NULL</code> 컬럼 추가 시 기존 행 마이그레이션 또는 스키마 초기화가 필요합니다.</li>
+          </ul>
+        </div>
+      </article>
+
+      <!-- Block 2 -->
+      <article id="walk-2" class="walk-block">
+        <div class="walk-title">
+          <h3>2. 저장소 활성 회원 쿼리 및 AuthService 이중 방어</h3>
+          <span class="file-chip">MemberRepository.java · AuthService.java</span>
+        </div>
+        <p>
+          소프트 삭제를 도입하면 탈퇴한 회원의 행이 <code>members</code> 테이블에 그대로 남아 있기 때문에,
+          단순 <code>findById</code>나 <code>existsById</code>만 사용하면 탈퇴한 회원이 존재하는 것으로 오판할 수 있습니다.
+          따라서 <code>MemberRepository</code>에 상태 조건을 명시한 3개의 쿼리 메서드를 추가하고, <code>AuthService</code>의 로그인·재발급 경로를 모두 <code>MemberStatus.ACTIVE</code> 기준으로 전환했습니다(<code>R30</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ MemberRepository.java @@</span>
+          <span class="diff-line diff-ctx">     Optional&lt;Member&gt; findByEmail(Email email);</span>
+          <span class="diff-line diff-add">+    Optional&lt;Member&gt; findByIdAndStatus(Long id, MemberStatus status);</span>
+          <span class="diff-line diff-add">+    Optional&lt;Member&gt; findByEmailAndStatus(Email email, MemberStatus status);</span>
+          <span class="diff-line diff-add">+    boolean existsByIdAndStatus(Long id, MemberStatus status);</span>
+          <span class="diff-line diff-hunk">@@ AuthService.java — 로그인 및 토큰 재발급 활성 회원 검증 @@</span>
+          <span class="diff-line diff-ctx">         Member member = memberRepository</span>
+          <span class="diff-line diff-del">-                        .findByEmail(email)</span>
+          <span class="diff-line diff-add">+                        .findByEmailAndStatus(email, MemberStatus.ACTIVE)</span>
+          <span class="diff-line diff-ctx">                         .orElseThrow(() -&gt; new AuthException(AuthErrorCode.INVALID_CREDENTIALS));</span>
+          <span class="diff-line diff-ctx"> ...</span>
+          <span class="diff-line diff-del">-        if (!memberRepository.existsById(existing.getMemberId())) {</span>
+          <span class="diff-line diff-add">+        if (!memberRepository.existsByIdAndStatus(existing.getMemberId(), MemberStatus.ACTIVE)) {</span>
+          <span class="diff-line diff-ctx">             refreshTokenRepository.revokeAllByTokenFamily(existing.getTokenFamily());</span>
+          <span class="diff-line diff-ctx">             throw new AuthException(AuthErrorCode.INVALID_REFRESH_TOKEN);</span>
+          <span class="diff-line diff-ctx">         }</span>
+        </div>
+        <div class="callout sec">
+          <div class="callout-title">회귀 위험 차단 (이중 방어 — Defense in Depth)</div>
+          정상 탈퇴 흐름에서는 1차 방어로 <code>MemberWithdrawnEvent</code>가 전 기기 리프레시 토큰을 이미 폐기합니다.
+          그럼에도 <code>AuthService.refresh()</code>에서 <code>existsById</code>를 <code>existsByIdAndStatus(..., ACTIVE)</code>로 변경한 이유는,
+          만약 운영자가 DB에서 회원 상태를 직접 <code>WITHDRAWN</code>으로 변경하거나 이벤트 경로 밖에서 탈퇴 처리가 발생하더라도
+          탈퇴 회원이 새 액세스 토큰을 절대 재발급받지 못하도록 <strong>2차 방어선</strong>을 확보하기 위함입니다.
+        </div>
+      </article>
+
+      <!-- Block 3 -->
+      <article id="walk-3" class="walk-block">
+        <div class="walk-title">
+          <h3>3. 도메인 이벤트 타입 매칭 및 동일 트랜잭션 리프레시 토큰 일괄 폐기</h3>
+          <span class="file-chip">MemberWithdrawnEvent.java · RefreshTokenRevocationEventListener.java</span>
+        </div>
+        <p>
+          <code>com.blog.auth</code>가 이미 <code>com.blog.member</code>를 참조하고 있으므로 <code>MemberService</code>가 <code>RefreshTokenRepository</code>를 직접 주입하면 순환 의존성이 발생해 ArchUnit <code>NO_PACKAGE_CYCLES</code> 규칙에 실패합니다.
+          이를 피하기 위해 <code>member</code> 슬라이스에 <code>MemberWithdrawnEvent</code>를 정의하고 <code>auth</code> 슬라이스의 <code>RefreshTokenRevocationEventListener</code>가 구독합니다(<code>R29</code>, <code>ADR-0008</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ MemberWithdrawnEvent.java (신규) @@</span>
+          <span class="diff-line diff-add">+public record MemberWithdrawnEvent(Long memberId) {</span>
+          <span class="diff-line diff-add">+    public MemberWithdrawnEvent {</span>
+          <span class="diff-line diff-add">+        if (memberId == null) {</span>
+          <span class="diff-line diff-add">+            throw new IllegalArgumentException("회원 식별자는 비어 있을 수 없습니다.");</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+}</span>
+          <span class="diff-line diff-hunk">@@ RefreshTokenRevocationEventListener.java @@</span>
+          <span class="diff-line diff-ctx">     @EventListener</span>
+          <span class="diff-line diff-ctx">     public void onPasswordChanged(MemberPasswordChangedEvent event) {</span>
+          <span class="diff-line diff-ctx">         refreshTokenRepository.revokeAllByMemberId(event.memberId());</span>
+          <span class="diff-line diff-ctx">     }</span>
+          <span class="diff-line diff-add">+</span>
+          <span class="diff-line diff-add">+    @EventListener</span>
+          <span class="diff-line diff-add">+    public void onMemberWithdrawn(MemberWithdrawnEvent event) {</span>
+          <span class="diff-line diff-add">+        refreshTokenRepository.revokeAllByMemberId(event.memberId());</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout good">
+          <div class="callout-title">Spring이 onMemberWithdrawn을 정확히 찾아 호출하는 원리</div>
+          애플리케이션 기동 시 <code>EventListenerMethodProcessor</code>가 <code>@EventListener</code> 메서드의 <strong>이름이 아니라 파라미터 타입(<code>ResolvableType</code>)</strong>을 기준으로 리스너를 등록합니다.
+          <code>MemberWithdrawnEvent</code>와 <code>MemberPasswordChangedEvent</code>는 상속 관계가 없는 별도 <code>record</code>이므로, <code>publishEvent(new MemberWithdrawnEvent(id))</code> 호출 시 오직 <code>onMemberWithdrawn</code>만 선택되어 <strong>같은 스레드·같은 <code>@Transactional</code> 안에서 동기 실행</strong>됩니다.
+        </div>
+      </article>
+
+      <!-- Block 4 -->
+      <article id="walk-4" class="walk-block">
+        <div class="walk-title">
+          <h3>4. MemberService.withdraw() 유스케이스 및 활성 회원 조회 통일</h3>
+          <span class="file-chip">MemberService.java</span>
+        </div>
+        <p>
+          <code>MemberService</code>에 <code>Clock</code>을 주입해 단위 테스트에서 탈퇴 시각(<code>withdrawnAt</code>)을 결정적으로 검증할 수 있게 했습니다.
+          또한 기존 <code>findMemberOrThrow()</code>를 <code>findActiveMemberOrThrow()</code>(<code>findByIdAndStatus(id, MemberStatus.ACTIVE)</code>)로 교체하여
+          내 정보 조회, 닉네임 수정, 비밀번호 수정, 회원 탈퇴 4개 유스케이스가 모두 탈퇴 회원에 대해 일관되게 <code>404 MEMBER_NOT_FOUND</code>를 반환합니다(<code>AC50</code>, <code>AC56</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ MemberService.java @@</span>
+          <span class="diff-line diff-ctx">     private final ApplicationEventPublisher eventPublisher;</span>
+          <span class="diff-line diff-add">+    private final Clock clock;</span>
+          <span class="diff-line diff-hunk">@@ MemberService.java — withdraw() 및 findActiveMemberOrThrow() @@</span>
+          <span class="diff-line diff-add">+    @Transactional</span>
+          <span class="diff-line diff-add">+    public void withdraw(Long memberId, String currentRawPassword) {</span>
+          <span class="diff-line diff-add">+        if (currentRawPassword == null || currentRawPassword.isBlank()) {</span>
+          <span class="diff-line diff-add">+            throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+        Member member = findActiveMemberOrThrow(memberId);</span>
+          <span class="diff-line diff-add">+        if (!passwordEncoder.matches(currentRawPassword, member.getPasswordHash().value())) {</span>
+          <span class="diff-line diff-add">+            throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+        member.withdraw(clock.instant());</span>
+          <span class="diff-line diff-add">+        eventPublisher.publishEvent(new MemberWithdrawnEvent(member.getId()));</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-ctx"> </span>
+          <span class="diff-line diff-del">-    private Member findMemberOrThrow(Long memberId) {</span>
+          <span class="diff-line diff-add">+    private Member findActiveMemberOrThrow(Long memberId) {</span>
+          <span class="diff-line diff-ctx">         if (memberId == null) {</span>
+          <span class="diff-line diff-ctx">             throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);</span>
+          <span class="diff-line diff-ctx">         }</span>
+          <span class="diff-line diff-ctx">         return memberRepository</span>
+          <span class="diff-line diff-del">-                .findById(memberId)</span>
+          <span class="diff-line diff-add">+                .findByIdAndStatus(memberId, MemberStatus.ACTIVE)</span>
+          <span class="diff-line diff-ctx">                 .orElseThrow(() -&gt; new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND));</span>
+          <span class="diff-line diff-ctx">     }</span>
+        </div>
+        <div class="callout sec">
+          <div class="callout-title">엣지 케이스: Stateless JWT 만료 전 액세스 토큰 처리</div>
+          <code>ADR-0001</code>의 Stateless JWT 구조상 탈퇴 직후 아직 만료되지 않은 기존 액세스 토큰은 <code>JwtAuthenticationFilter</code>의 서명·만료 검증을 통과할 수 있습니다.
+          그러나 <code>MemberService</code>의 모든 보호 유스케이스가 <code>findActiveMemberOrThrow()</code>를 거치므로 탈퇴 직후 즉시 <code>404 MEMBER_NOT_FOUND</code>로 차단됩니다.
+          또한 비밀번호 불일치 시에는 <code>400 INVALID_CURRENT_PASSWORD</code>로 거절하며 회원 상태와 리프레시 토큰을 전혀 변경하지 않습니다(<code>AC53</code>).
+        </div>
+      </article>
+
+      <!-- Block 5 -->
+      <article id="walk-5" class="walk-block">
+        <div class="walk-title">
+          <h3>5. 웹 API 엔드포인트, 요청 마스킹 DTO 및 다층 자동화 검증</h3>
+          <span class="file-chip">WithdrawMemberRequest.java · MemberController.java · Tests</span>
+        </div>
+        <p>
+          <code>WithdrawMemberRequest</code>는 Bean Validation(<code>@NotBlank</code>)으로 2차 경계 방어를 수행하고 <code>toString()</code>에서 원문 비밀번호를 <code>****</code>로 마스킹합니다(<code>AC54</code>, <code>AC57</code>).
+          <code>MemberController</code>는 <code>DELETE /api/v1/members/me</code>에서 인증 주체(<code>@AuthenticationPrincipal Long memberId</code>)와 요청 본문을 받아 <code>204 No Content</code>를 반환합니다(<code>AC47</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ WithdrawMemberRequest.java (신규) @@</span>
+          <span class="diff-line diff-add">+public record WithdrawMemberRequest(</span>
+          <span class="diff-line diff-add">+        @NotBlank(message = "현재 비밀번호는 비어 있을 수 없습니다.") String currentRawPassword) {</span>
+          <span class="diff-line diff-add">+    @Override</span>
+          <span class="diff-line diff-add">+    public String toString() {</span>
+          <span class="diff-line diff-add">+        return "WithdrawMemberRequest[currentRawPassword=****]";</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+}</span>
+          <span class="diff-line diff-hunk">@@ MemberController.java @@</span>
+          <span class="diff-line diff-add">+    @DeleteMapping("/me")</span>
+          <span class="diff-line diff-add">+    public ResponseEntity&lt;Void&gt; withdraw(</span>
+          <span class="diff-line diff-add">+            @AuthenticationPrincipal Long memberId,</span>
+          <span class="diff-line diff-add">+            @Valid @RequestBody WithdrawMemberRequest request) {</span>
+          <span class="diff-line diff-add">+        memberService.withdraw(memberId, request.currentRawPassword());</span>
+          <span class="diff-line diff-add">+        return ResponseEntity.noContent().build();</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout good">
+          <div class="callout-title">테스트 피라미드 및 변이 테스트 결과</div>
+          <ul>
+            <li><strong>도메인 단위</strong> (<code>MemberWithdrawalTest</code>): 상태 전이, <code>NULL</code> 비식별화, 탈퇴 시각 <code>null</code> 거절, 재탈퇴·닉네임/비밀번호 수정 차단(<code>ALREADY_WITHDRAWN</code>) 검증</li>
+            <li><strong>JPA 영속성</strong> (<code>MemberRepositoryTest</code>): <code>EntityManager.flush()/clear()</code> 후 재조회로 <code>NULL</code> 비식별화 DB 반영, 2명 이상 탈퇴 회원 <code>UNIQUE</code> 공존(<code>AC52</code>), 동일 이메일·닉네임 재가입 저장(<code>AC51</code>) 검증</li>
+            <li><strong>서비스/API/E2E</strong> (<code>MemberWithdrawalServiceTest</code>, <code>MemberWithdrawalApiTest</code>, <code>MemberAuthFlowE2ETest</code>): 다중 기기 리프레시 토큰 차단, 기존 로그인/보호 API 차단, 재가입 후 로그인·조회, 무세션·비밀번호 비노출 전 항목 검증</li>
+            <li><strong>PITest</strong>: 생성 변이 159건 중 156건 탐지(98%, 미커버 0건; 생존 3건은 Spring <code>@Bean</code> 팩토리 메서드로 비즈니스 로직 변이 탐지율 <strong>100%</strong>)</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- 섹션 4: 회상 퀴즈 5문제 (PR 게이트) -->
+    <section id="quiz">
+      <div class="section-header">
+        <span class="step-tag">SECTION 4</span>
+        <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+      </div>
+
+      <div class="card">
+        <p>
+          아래 5문제를 풀고 채점하세요. <strong>5문제 중 4문제 이상(80% 이상)</strong> 정답이면 <strong>PASS (PR 승인 준비 완료)</strong>,
+          3문제 이하면 <strong>HOLD (복습 필요)</strong> 판정과 함께 틀린 문제의 복습 링크가 표시됩니다.
+        </p>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-primary" id="grade-all-btn">전체 채점 및 PR 게이트 판정</button>
+          <button type="button" class="btn btn-secondary" id="reset-quiz-btn">퀴즈 초기화</button>
+        </div>
+      </div>
+
+      <!-- Q1 -->
+      <div class="quiz-card" data-qid="1" data-answer="B" data-ref="#walk-1" data-ref-label="해설 1: 도메인 상태 전이 · NULL 비식별화">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q1 / 5</span>
+          <span class="quiz-aspect">관점 1 · 변경 목적 및 맥락 이해</span>
+        </div>
+        <p class="quiz-q">
+          이 변경분에서 하드 삭제나 치환 문자열(예: <code>탈퇴회원1</code>) 대신 <strong>소프트 삭제 + <code>NULL</code> 비식별화</strong>를 선택한 이유로 가장 정확한 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q1" value="A" /> <span>A. 탈퇴한 회원이 나중에 원래 이메일과 비밀번호로 계정을 즉시 복구할 수 있게 하기 위해서이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="B" /> <span>B. 향후 게시글·댓글의 <code>members.id</code> 참조 무결성과 탈퇴 시각 이력을 보존하면서도 개인정보를 완전 제거하고, <code>Nickname</code> 규칙 충돌 없이 <code>UNIQUE</code> 다수 <code>NULL</code> 공존으로 동일 이메일·닉네임 재가입을 허용하기 위해서이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="C" /> <span>C. H2 데이터베이스가 물리 삭제(<code>DELETE</code>) 쿼리를 지원하지 않기 때문이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="D" /> <span>D. 탈퇴한 회원의 기존 이메일과 닉네임을 영구히 점유하여 타인의 재가입을 막기 위해서이다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="quiz-card" data-qid="2" data-answer="C" data-ref="#walk-3" data-ref-label="해설 3: 도메인 이벤트 타입 매칭 및 트랜잭션">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q2 / 5</span>
+          <span class="quiz-aspect">관점 2 · 핵심 로직 및 데이터 흐름 추적</span>
+        </div>
+        <p class="quiz-q">
+          <code>MemberService.withdraw()</code>가 <code>eventPublisher.publishEvent(new MemberWithdrawnEvent(member.getId()))</code>를 호출했을 때,
+          Spring이 <code>onPasswordChanged</code>가 아닌 <code>onMemberWithdrawn</code>을 실행하고 탈퇴와 토큰 폐기의 원자성을 보장하는 원리는 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q2" value="A" /> <span>A. 메서드 이름 <code>onMemberWithdrawn</code>과 <code>withdraw()</code>의 문자열 유사도를 비교해 비동기 스레드에서 실행한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="B" /> <span>B. <code>@TransactionalEventListener(AFTER_COMMIT)</code>로 탈퇴 커밋이 끝난 뒤 별도 트랜잭션에서 토큰을 폐기한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="C" /> <span>C. <code>@EventListener</code> 메서드의 파라미터 타입(<code>MemberWithdrawnEvent</code>)으로 정확히 매칭하고, <code>@Async</code>가 없으므로 같은 스레드·같은 <code>@Transactional</code> 안에서 동기 실행한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="D" /> <span>D. <code>MemberWithdrawnEvent</code>가 <code>MemberPasswordChangedEvent</code>를 상속하므로 두 리스너가 순차적으로 모두 호출된다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="quiz-card" data-qid="3" data-answer="A" data-ref="#walk-4" data-ref-label="해설 4: MemberService.withdraw() 및 엣지 케이스">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q3 / 5</span>
+          <span class="quiz-aspect">관점 3 · 엣지 케이스 및 예외 처리 동작</span>
+        </div>
+        <p class="quiz-q">
+          (1) 탈퇴 요청 시 <code>currentRawPassword</code>가 틀렸을 때와 (2) 탈퇴 완료 직후 아직 만료되지 않은 기존 액세스 토큰으로 <code>GET /api/v1/members/me</code>를 호출했을 때의 시스템 응답으로 옳은 조합은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q3" value="A" /> <span>A. (1) <code>400 Bad Request</code>(<code>INVALID_CURRENT_PASSWORD</code>, 회원 상태·리프레시 토큰 유지) / (2) <code>404 Not Found</code>(<code>MEMBER_NOT_FOUND</code>)</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="B" /> <span>B. (1) <code>401 Unauthorized</code>(리프레시 토큰 즉시 폐기) / (2) <code>200 OK</code>(비식별화된 <code>null</code> 프로필 반환)</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="C" /> <span>C. (1) <code>403 Forbidden</code> / (2) <code>409 Conflict</code>(<code>ALREADY_WITHDRAWN</code>)</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="D" /> <span>D. (1) <code>400 Bad Request</code> / (2) <code>500 Internal Server Error</code>(<code>NullPointerException</code>)</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="quiz-card" data-qid="4" data-answer="D" data-ref="#walk-3" data-ref-label="해설 3 &amp; 해설 1: 아키텍처 경계 및 정적 분석 트레이드오프">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q4 / 5</span>
+          <span class="quiz-aspect">관점 4 · 설계 선택 근거 및 대안과의 트레이드오프</span>
+        </div>
+        <p class="quiz-q">
+          <code>MemberService</code>가 <code>RefreshTokenRepository</code>를 직접 주입하지 않고 <code>MemberWithdrawnEvent</code>를 발행하는 아키텍처 근거와,
+          <code>Member.java</code>에서 PMD <code>NullAssignment</code> 경고를 처리한 방식으로 옳은 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q4" value="A" /> <span>A. 리프레시 토큰 폐기 실패를 무시하기 위해 이벤트를 사용했고, <code>config/pmd/ruleset.xml</code>에서 <code>NullAssignment</code> 규칙을 프로젝트 전역 비활성화했다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="B" /> <span>B. <code>MemberController</code>에서 <code>RefreshTokenRepository</code>를 직접 호출할 수 없으므로 이벤트를 썼고, <code>Member</code> 클래스 전체에 <code>@SuppressWarnings("all")</code>을 붙였다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="C" /> <span>C. <code>member</code>와 <code>auth</code>가 양방향으로 서로 참조할 수 있도록 ArchUnit 테스트를 수정했고, <code>email</code>에는 빈 문자열 <code>""</code>을 넣었다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="D" /> <span>D. 이미 <code>auth → member</code> 의존이 존재하므로 역참조로 인한 ArchUnit <code>NO_PACKAGE_CYCLES</code> 위반을 막기 위해 이벤트를 발행했고, PMD <code>NullAssignment</code>는 생성자의 불필요한 <code>null</code> 대입은 제거한 뒤 개인정보 파기 목적의 <code>withdraw()</code> 메서드에만 최소 범위로 억제했다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="quiz-card" data-qid="5" data-answer="B" data-ref="#walk-2" data-ref-label="해설 2: 저장소 활성 회원 쿼리 및 AuthService 이중 방어">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q5 / 5</span>
+          <span class="quiz-aspect">관점 5 · 회귀 위험 및 변경 파급 범위</span>
+        </div>
+        <p class="quiz-q">
+          소프트 삭제 도입 후 <code>AuthService.refresh()</code>의 기존 코드 <code>!memberRepository.existsById(memberId)</code>를
+          <code>!memberRepository.existsByIdAndStatus(memberId, MemberStatus.ACTIVE)</code>로 수정하지 않고 그대로 두었다면 발생할 수 있는 회귀·보안 위험은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q5" value="A" /> <span>A. 활성 회원의 정상적인 리프레시 토큰 재발급이 모두 <code>401</code>로 실패한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="B" /> <span>B. 탈퇴한 회원도 <code>members</code> 테이블에 행이 남아 있어 <code>existsById()</code>가 <code>true</code>를 반환하므로, 이벤트 경로 외로 탈퇴 처리되거나 미폐기 토큰이 남았을 때 탈퇴 회원에게 새 액세스 토큰이 발급되는 2차 방어 허점이 생긴다.</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="C" /> <span>C. <code>refresh_tokens</code> 테이블의 <code>UNIQUE</code> 제약조건이 깨져 로그인 자체가 불가능해진다.</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="D" /> <span>D. <code>MemberController</code>의 <code>DELETE /api/v1/members/me</code>가 HTTP 세션을 생성하게 된다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <div id="gate-banner" class="gate-banner" role="status" aria-live="polite"></div>
+    </section>
+
+    <footer>
+      blog-system · Explain Diff 학습 문서 (오프라인 단일 HTML · 2026-12-11)
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const EXPLANATIONS = {
+        1: "소프트 삭제 + NULL 비식별화는 members.id와 withdrawnAt 이력을 보존해 향후 게시글·댓글 외래 키 무결성을 유지하면서, email·nickname·passwordHash를 완전 제거하고 SQL UNIQUE의 다수 NULL 공존 규약으로 동일 이메일·닉네임 재가입을 충돌 없이 허용합니다.",
+        2: "Spring의 EventListenerMethodProcessor는 메서드 이름이 아니라 @EventListener 메서드의 파라미터 타입(MemberWithdrawnEvent)으로 구독 대상을 매칭하며, @Async가 없으므로 MemberService.withdraw()의 동일 스레드·동일 @Transactional 안에서 동기 실행되어 원자성을 보장합니다.",
+        3: "현재 비밀번호 불일치 시 400 INVALID_CURRENT_PASSWORD로 거절하며 회원 상태와 리프레시 토큰을 변경하지 않습니다(AC53). 탈퇴 후 기존 액세스 토큰은 필터를 통과하더라도 MemberService의 findActiveMemberOrThrow()에서 활성 회원이 없으므로 404 MEMBER_NOT_FOUND로 차단됩니다(AC50).",
+        4: "com.blog.auth가 com.blog.member에 이미 의존하고 있어 역방향 직접 참조 시 ArchUnit NO_PACKAGE_CYCLES를 위반합니다. 이벤트로 단방향 의존을 유지하고, PMD NullAssignment는 생성자의 불필요한 대입을 제거한 뒤 의도된 개인정보 파기 메서드 withdraw()에만 최소 범위로 억제했습니다.",
+        5: "소프트 삭제에서는 탈퇴 회원 행이 members 테이블에 잔존하므로 existsById()가 여전히 true를 반환합니다. existsByIdAndStatus(..., MemberStatus.ACTIVE)로 교체해야 이벤트 외 경로로 탈퇴 상태가 된 회원의 토큰 재발급까지 2차 방어로 차단할 수 있습니다."
+      };
+
+      const cards = Array.from(document.querySelectorAll(".quiz-card"));
+      const quizPill = document.getElementById("quiz-pill");
+      const gateBanner = document.getElementById("gate-banner");
+      const progressBar = document.getElementById("progress-bar");
+      const graded = {};
+
+      function updateScrollProgress() {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - doc.clientHeight;
+        const pct = max > 0 ? Math.min(100, Math.round((window.scrollY / max) * 100)) : 0;
+        progressBar.style.width = pct + "%";
+      }
+
+      window.addEventListener("scroll", updateScrollProgress, { passive: true });
+      updateScrollProgress();
+
+      function updateQuizPill() {
+        const total = cards.length;
+        const done = Object.keys(graded).length;
+        const correct = Object.values(graded).filter(Boolean).length;
+        if (done === 0) {
+          quizPill.textContent = "퀴즈 0/" + total + " 완료";
+        } else {
+          quizPill.textContent = "퀴즈 " + done + "/" + total + " (정답 " + correct + ")";
+        }
+      }
+
+      function gradeCard(card) {
+        const qid = card.dataset.qid;
+        const answer = card.dataset.answer;
+        const ref = card.dataset.ref;
+        const refLabel = card.dataset.refLabel;
+        const selectedInput = card.querySelector('input[type="radio"]:checked');
+        const feedback = card.querySelector(".feedback");
+        const labels = Array.from(card.querySelectorAll(".opt-label"));
+
+        labels.forEach(function (l) {
+          l.classList.remove("correct-choice", "wrong-choice");
+        });
+
+        if (!selectedInput) {
+          feedback.className = "feedback show ng";
+          feedback.innerHTML = "<strong>선택 필요:</strong> 보기를 먼저 선택한 뒤 채점하세요.";
+          return null;
+        }
+
+        const chosen = selectedInput.value;
+        const isCorrect = chosen === answer;
+        graded[qid] = isCorrect;
+
+        labels.forEach(function (l) {
+          const inp = l.querySelector("input");
+          if (inp.value === answer) {
+            l.classList.add("correct-choice");
+          } else if (inp.value === chosen && !isCorrect) {
+            l.classList.add("wrong-choice");
+          }
+        });
+
+        feedback.className = "feedback show " + (isCorrect ? "ok" : "ng");
+        feedback.innerHTML =
+          "<strong>" + (isCorrect ? "정답입니다! (" + answer + ")" : "오답입니다. 정답은 " + answer + "입니다.") + "</strong><br />" +
+          EXPLANATIONS[qid] +
+          '<br /><a href="' + ref + '">→ 관련 해설로 이동 (' + refLabel + ")</a>";
+
+        updateQuizPill();
+        return isCorrect;
+      }
+
+      function renderGateBanner() {
+        const total = cards.length;
+        const answeredCount = Object.keys(graded).length;
+        if (answeredCount < total) {
+          return;
+        }
+        const wrongCards = cards.filter(function (c) { return graded[c.dataset.qid] === false; });
+        const score = total - wrongCards.length;
+        const pct = Math.round((score / total) * 100);
+
+        if (score >= 4) {
+          gateBanner.className = "gate-banner show pass";
+          gateBanner.innerHTML =
+            "<h3>PR 게이트 판정: PASS (PR 승인 준비 완료) — " + score + " / " + total + " (" + pct + "%)</h3>" +
+            "<p>회원 탈퇴 변경분의 도메인 불변식, NULL 비식별화, 이벤트 기반 트랜잭션 경계, 이중 방어 원리를 충분히 이해했습니다. 커밋 및 PR을 진행해도 좋습니다.</p>";
+        } else {
+          const items = wrongCards.map(function (c) {
+            return '<li><strong>Q' + c.dataset.qid + '</strong> — <a href="' + c.dataset.ref + '">' + c.dataset.refLabel + " 복습하기</a></li>";
+          }).join("");
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML =
+            "<h3>PR 게이트 판정: HOLD (복습 필요) — " + score + " / " + total + " (" + pct + "%)</h3>" +
+            "<p>PR 승인 기준(5문제 중 4문제 이상, 80%)에 도달하지 못했습니다. 아래 해설 섹션을 다시 읽고 재도전하세요.</p>" +
+            "<ul>" + items + "</ul>";
+        }
+      }
+
+      cards.forEach(function (card) {
+        const btn = card.querySelector(".check-one-btn");
+        btn.addEventListener("click", function () {
+          gradeCard(card);
+          renderGateBanner();
+        });
+      });
+
+      document.getElementById("grade-all-btn").addEventListener("click", function () {
+        let allSelected = true;
+        cards.forEach(function (card) {
+          const res = gradeCard(card);
+          if (res === null) {
+            allSelected = false;
+          }
+        });
+        if (allSelected) {
+          renderGateBanner();
+          gateBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } else {
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML =
+            "<h3>미응답 문제가 있습니다</h3>" +
+            "<p>5문제 모두 보기를 선택한 뒤 다시 전체 채점을 눌러 PR 게이트 판정을 확인하세요.</p>";
+        }
+      });
+
+      document.getElementById("reset-quiz-btn").addEventListener("click", function () {
+        Object.keys(graded).forEach(function (k) { delete graded[k]; });
+        cards.forEach(function (card) {
+          card.querySelectorAll('input[type="radio"]').forEach(function (r) { r.checked = false; });
+          card.querySelectorAll(".opt-label").forEach(function (l) { l.classList.remove("correct-choice", "wrong-choice"); });
+          const fb = card.querySelector(".feedback");
+          fb.className = "feedback";
+          fb.innerHTML = "";
+        });
+        gateBanner.className = "gate-banner";
+        gateBanner.innerHTML = "";
+        updateQuizPill();
+      });
+    })();
+  </script>
+</body>
+</html>

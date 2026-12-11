@@ -12,9 +12,13 @@ import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberDomainException;
 import com.blog.member.domain.MemberErrorCode;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
 import com.blog.member.infrastructure.MemberRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +39,7 @@ class MemberPasswordServiceTest {
             "$2a$10$currentBcryptHashStringValue1234567890123456789012";
     private static final String NEW_HASH =
             "$2a$10$updatedBcryptHashStringValue1234567890123456789012";
+    private static final Instant FIXED_NOW = Instant.parse("2026-12-11T02:00:00Z");
 
     @Mock private MemberRepository memberRepository;
     @Mock private PasswordEncoder passwordEncoder;
@@ -44,13 +49,19 @@ class MemberPasswordServiceTest {
 
     @BeforeEach
     void setUp() {
-        memberService = new MemberService(memberRepository, passwordEncoder, eventPublisher);
+        memberService =
+                new MemberService(
+                        memberRepository,
+                        passwordEncoder,
+                        eventPublisher,
+                        Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
     }
 
     @Test
     void changesPasswordUpdatesHashAndPublishesPasswordChangedEvent() {
         Member member = createMember(15L);
-        given(memberRepository.findById(15L)).willReturn(Optional.of(member));
+        given(memberRepository.findByIdAndStatus(15L, MemberStatus.ACTIVE))
+                .willReturn(Optional.of(member));
         given(passwordEncoder.matches("Current1!", CURRENT_HASH)).willReturn(true);
         given(passwordEncoder.matches("NewPass2@", CURRENT_HASH)).willReturn(false);
         given(passwordEncoder.encode("NewPass2@")).willReturn(NEW_HASH);
@@ -64,7 +75,8 @@ class MemberPasswordServiceTest {
     @Test
     void rejectsPasswordChangeWhenCurrentPasswordDoesNotMatch() {
         Member member = createMember(15L);
-        given(memberRepository.findById(15L)).willReturn(Optional.of(member));
+        given(memberRepository.findByIdAndStatus(15L, MemberStatus.ACTIVE))
+                .willReturn(Optional.of(member));
         given(passwordEncoder.matches("Wrong1!", CURRENT_HASH)).willReturn(false);
 
         assertThatThrownBy(() -> memberService.changePassword(15L, "Wrong1!", "NewPass2@"))
@@ -85,7 +97,8 @@ class MemberPasswordServiceTest {
     @Test
     void rejectsPasswordChangeWhenNewPasswordMatchesCurrentPassword() {
         Member member = createMember(15L);
-        given(memberRepository.findById(15L)).willReturn(Optional.of(member));
+        given(memberRepository.findByIdAndStatus(15L, MemberStatus.ACTIVE))
+                .willReturn(Optional.of(member));
         given(passwordEncoder.matches("Current1!", CURRENT_HASH)).willReturn(true);
 
         assertThatThrownBy(() -> memberService.changePassword(15L, "Current1!", "Current1!"))
@@ -116,7 +129,7 @@ class MemberPasswordServiceTest {
                             .isEqualTo(MemberErrorCode.INVALID_CURRENT_PASSWORD);
                 });
 
-        verify(memberRepository, never()).findById(any());
+        verify(memberRepository, never()).findByIdAndStatus(any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
@@ -130,13 +143,14 @@ class MemberPasswordServiceTest {
                             .isEqualTo(MemberErrorCode.INVALID_RAW_PASSWORD);
                 });
 
-        verify(memberRepository, never()).findById(any());
+        verify(memberRepository, never()).findByIdAndStatus(any(), any());
         verify(eventPublisher, never()).publishEvent(any());
     }
 
     @Test
     void rejectsPasswordChangeWhenMemberDoesNotExist() {
-        given(memberRepository.findById(999L)).willReturn(Optional.empty());
+        given(memberRepository.findByIdAndStatus(999L, MemberStatus.ACTIVE))
+                .willReturn(Optional.empty());
 
         assertThatThrownBy(() -> memberService.changePassword(999L, "Current1!", "NewPass2@"))
                 .isInstanceOf(MemberDomainException.class)

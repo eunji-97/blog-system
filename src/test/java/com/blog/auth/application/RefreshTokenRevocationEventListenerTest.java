@@ -6,6 +6,7 @@ import static org.mockito.Mockito.verify;
 
 import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.member.application.MemberPasswordChangedEvent;
+import com.blog.member.application.MemberWithdrawnEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -31,6 +32,24 @@ class RefreshTokenRevocationEventListenerTest {
     @Test
     void rejectsNullMemberIdInPasswordChangedEvent() {
         assertThatThrownBy(() -> new MemberPasswordChangedEvent(null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void revokesAllRefreshTokensForMemberOnMemberWithdrawnEvent() {
+        RefreshTokenRevocationEventListener listener =
+                new RefreshTokenRevocationEventListener(refreshTokenRepository);
+        MemberWithdrawnEvent event = new MemberWithdrawnEvent(77L);
+
+        listener.onMemberWithdrawn(event);
+
+        assertThat(event.memberId()).isEqualTo(77L);
+        verify(refreshTokenRepository).revokeAllByMemberId(77L);
+    }
+
+    @Test
+    void rejectsNullMemberIdInMemberWithdrawnEvent() {
+        assertThatThrownBy(() -> new MemberWithdrawnEvent(null))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

@@ -3,6 +3,7 @@ package com.blog;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -17,10 +18,12 @@ import com.blog.auth.infrastructure.RefreshTokenRepository;
 import com.blog.auth.web.request.LoginRequest;
 import com.blog.auth.web.request.LogoutRequest;
 import com.blog.auth.web.request.RefreshTokenRequest;
+import com.blog.member.domain.MemberErrorCode;
 import com.blog.member.infrastructure.MemberRepository;
 import com.blog.member.web.request.ChangeNicknameRequest;
 import com.blog.member.web.request.ChangePasswordRequest;
 import com.blog.member.web.request.RegisterMemberRequest;
+import com.blog.member.web.request.WithdrawMemberRequest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -218,6 +221,84 @@ class MemberAuthFlowE2ETest {
                 "profile@blog.com",
                 "변경닉네임2",
                 newPassword);
+    }
+
+    @Test
+    void completesMultiDeviceWithdrawalAccessBlockingAndReRegistrationFlowWithoutSession()
+            throws Exception {
+        String email = "withdraw.e2e@blog.com";
+        String initialPassword = "StrongPassword1!";
+        String reRegisteredPassword = "NewPassword2@";
+        String nickname = "탈퇴이투이1";
+
+        long originalMemberId = registerStateless(email, initialPassword, nickname);
+        JsonNode deviceALogin = loginStateless(email, initialPassword);
+        JsonNode deviceBLogin = loginStateless(email, initialPassword);
+        String deviceAAccess = deviceALogin.get("accessToken").asString();
+        String deviceARefresh = deviceALogin.get("refreshToken").asString();
+        String deviceBRefresh = deviceBLogin.get("refreshToken").asString();
+
+        MvcResult withdrawResult =
+                mockMvc.perform(
+                                delete("/api/v1/members/me")
+                                        .header(
+                                                HttpHeaders.AUTHORIZATION,
+                                                "Bearer " + deviceAAccess)
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new WithdrawMemberRequest(
+                                                                initialPassword))))
+                        .andExpect(status().isNoContent())
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(withdrawResult.getRequest().getSession(false)).isNull();
+
+        assertRefreshRejectedStateless(deviceARefresh, AuthErrorCode.REUSED_REFRESH_TOKEN);
+        assertRefreshRejectedStateless(deviceBRefresh, AuthErrorCode.REUSED_REFRESH_TOKEN);
+
+        MvcResult blockedLogin =
+                mockMvc.perform(
+                                post("/api/v1/auth/login")
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(
+                                                objectMapper.writeValueAsString(
+                                                        new LoginRequest(email, initialPassword))))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(
+                                jsonPath("$.code").value(AuthErrorCode.INVALID_CREDENTIALS.name()))
+                        .andExpect(content().string(not(containsString(initialPassword))))
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(blockedLogin.getRequest().getSession(false)).isNull();
+
+        MvcResult blockedMe =
+                mockMvc.perform(
+                                get("/api/v1/members/me")
+                                        .header(
+                                                HttpHeaders.AUTHORIZATION,
+                                                "Bearer " + deviceAAccess))
+                        .andExpect(status().isNotFound())
+                        .andExpect(
+                                jsonPath("$.code").value(MemberErrorCode.MEMBER_NOT_FOUND.name()))
+                        .andExpect(cookie().doesNotExist("JSESSIONID"))
+                        .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
+                        .andReturn();
+        assertThat(blockedMe.getRequest().getSession(false)).isNull();
+
+        long reRegisteredMemberId = registerStateless(email, reRegisteredPassword, nickname);
+        assertThat(reRegisteredMemberId).isNotEqualTo(originalMemberId);
+
+        JsonNode reRegisteredLogin = loginStateless(email, reRegisteredPassword);
+        assertProfileStateless(
+                "Bearer",
+                reRegisteredLogin.get("accessToken").asString(),
+                reRegisteredMemberId,
+                email,
+                nickname,
+                reRegisteredPassword);
     }
 
     private long registerStateless(String email, String rawPassword, String nickname)

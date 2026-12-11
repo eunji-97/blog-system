@@ -4,10 +4,12 @@ import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberDomainException;
 import com.blog.member.domain.MemberErrorCode;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
 import com.blog.member.domain.RawPassword;
 import com.blog.member.infrastructure.MemberRepository;
+import java.time.Clock;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -21,6 +23,7 @@ public class MemberService {
     private final MemberRepository memberRepository;
     private final PasswordEncoder passwordEncoder;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
 
     @Transactional
     public MemberResult register(String rawEmail, String rawPasswordValue, String rawNickname) {
@@ -42,13 +45,13 @@ public class MemberService {
 
     @Transactional(readOnly = true)
     public MemberResult findById(Long memberId) {
-        return MemberResult.from(findMemberOrThrow(memberId));
+        return MemberResult.from(findActiveMemberOrThrow(memberId));
     }
 
     @Transactional
     public MemberResult changeNickname(Long memberId, String rawNickname) {
         Nickname newNickname = new Nickname(rawNickname);
-        Member member = findMemberOrThrow(memberId);
+        Member member = findActiveMemberOrThrow(memberId);
         if (member.getNickname().equals(newNickname)) {
             return MemberResult.from(member);
         }
@@ -66,7 +69,7 @@ public class MemberService {
             throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);
         }
         RawPassword newRawPassword = new RawPassword(newRawPasswordValue);
-        Member member = findMemberOrThrow(memberId);
+        Member member = findActiveMemberOrThrow(memberId);
         String storedHash = member.getPasswordHash().value();
         if (!passwordEncoder.matches(currentRawPassword, storedHash)) {
             throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);
@@ -80,12 +83,25 @@ public class MemberService {
         eventPublisher.publishEvent(new MemberPasswordChangedEvent(member.getId()));
     }
 
-    private Member findMemberOrThrow(Long memberId) {
+    @Transactional
+    public void withdraw(Long memberId, String currentRawPassword) {
+        if (currentRawPassword == null || currentRawPassword.isBlank()) {
+            throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);
+        }
+        Member member = findActiveMemberOrThrow(memberId);
+        if (!passwordEncoder.matches(currentRawPassword, member.getPasswordHash().value())) {
+            throw new MemberDomainException(MemberErrorCode.INVALID_CURRENT_PASSWORD);
+        }
+        member.withdraw(clock.instant());
+        eventPublisher.publishEvent(new MemberWithdrawnEvent(member.getId()));
+    }
+
+    private Member findActiveMemberOrThrow(Long memberId) {
         if (memberId == null) {
             throw new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND);
         }
         return memberRepository
-                .findById(memberId)
+                .findByIdAndStatus(memberId, MemberStatus.ACTIVE)
                 .orElseThrow(() -> new MemberDomainException(MemberErrorCode.MEMBER_NOT_FOUND));
     }
 }

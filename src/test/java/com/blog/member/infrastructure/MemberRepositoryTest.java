@@ -5,8 +5,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
+import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
+import jakarta.persistence.EntityManager;
+import java.time.Instant;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,12 +21,15 @@ class MemberRepositoryTest {
 
     private static final PasswordHash VALID_HASH =
             new PasswordHash("$2a$10$exampleBcryptHashStringValue1234567890123456789012");
+    private static final Instant WITHDRAWN_AT = Instant.parse("2026-12-11T01:00:00Z");
 
     private final MemberRepository memberRepository;
+    private final EntityManager entityManager;
 
     @Autowired
-    MemberRepositoryTest(MemberRepository memberRepository) {
+    MemberRepositoryTest(MemberRepository memberRepository, EntityManager entityManager) {
         this.memberRepository = memberRepository;
+        this.entityManager = entityManager;
     }
 
     @Test
@@ -76,5 +82,61 @@ class MemberRepositoryTest {
 
         assertThatThrownBy(() -> memberRepository.saveAndFlush(duplicateNicknameMember))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void persistsWithdrawnMemberWithNullPersonalDataAndExcludesFromActiveQueries() {
+        Email email = new Email("withdraw@blog.com");
+        Nickname nickname = new Nickname("탈퇴예정1");
+        Member saved = memberRepository.saveAndFlush(Member.register(email, VALID_HASH, nickname));
+        Long memberId = saved.getId();
+
+        assertThat(memberRepository.findByIdAndStatus(memberId, MemberStatus.ACTIVE)).isPresent();
+        assertThat(memberRepository.findByEmailAndStatus(email, MemberStatus.ACTIVE)).isPresent();
+        assertThat(memberRepository.existsByIdAndStatus(memberId, MemberStatus.ACTIVE)).isTrue();
+
+        saved.withdraw(WITHDRAWN_AT);
+        entityManager.flush();
+        entityManager.clear();
+
+        Member reloaded = memberRepository.findById(memberId).orElseThrow();
+        assertThat(reloaded.getStatus()).isEqualTo(MemberStatus.WITHDRAWN);
+        assertThat(reloaded.isWithdrawn()).isTrue();
+        assertThat(reloaded.getWithdrawnAt()).isEqualTo(WITHDRAWN_AT);
+        assertThat(reloaded.getEmail()).isNull();
+        assertThat(reloaded.getNickname()).isNull();
+        assertThat(reloaded.getPasswordHash()).isNull();
+
+        assertThat(memberRepository.findByIdAndStatus(memberId, MemberStatus.ACTIVE)).isEmpty();
+        assertThat(memberRepository.findByEmailAndStatus(email, MemberStatus.ACTIVE)).isEmpty();
+        assertThat(memberRepository.existsByIdAndStatus(memberId, MemberStatus.ACTIVE)).isFalse();
+        assertThat(memberRepository.existsByEmail(email)).isFalse();
+        assertThat(memberRepository.existsByNickname(nickname)).isFalse();
+    }
+
+    @Test
+    void allowsMultipleWithdrawnMembersWithNullPersonalDataAndReRegistrationWithSameValues() {
+        Email emailOne = new Email("first@blog.com");
+        Nickname nicknameOne = new Nickname("첫번째회원1");
+        Member first =
+                memberRepository.saveAndFlush(Member.register(emailOne, VALID_HASH, nicknameOne));
+        Member second =
+                memberRepository.saveAndFlush(
+                        Member.register(
+                                new Email("second@blog.com"), VALID_HASH, new Nickname("두번째회원2")));
+
+        first.withdraw(WITHDRAWN_AT);
+        second.withdraw(WITHDRAWN_AT.plusSeconds(30));
+        entityManager.flush();
+        entityManager.clear();
+
+        Member reRegistered =
+                memberRepository.saveAndFlush(Member.register(emailOne, VALID_HASH, nicknameOne));
+
+        assertThat(reRegistered.getId()).isNotNull().isNotEqualTo(first.getId());
+        assertThat(reRegistered.getStatus()).isEqualTo(MemberStatus.ACTIVE);
+        assertThat(reRegistered.getEmail()).isEqualTo(emailOne);
+        assertThat(reRegistered.getNickname()).isEqualTo(nicknameOne);
+        assertThat(memberRepository.count()).isEqualTo(3L);
     }
 }
