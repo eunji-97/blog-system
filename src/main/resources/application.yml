@@ -15,6 +15,14 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+storage:
+  profile-image:
+    root-dir: ${PROFILE_IMAGE_STORAGE_DIR:./uploads/profile-images}
 
 security:
   jwt:

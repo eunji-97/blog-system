@@ -1,5 +1,6 @@
 package com.blog.post.web;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -83,6 +84,7 @@ class PostMyListApiTest {
                 .andExpect(jsonPath("$.totalElements").value(2))
                 .andExpect(jsonPath("$.posts[0].id").value(ownPrivateId))
                 .andExpect(jsonPath("$.posts[0].visibility").value("PRIVATE"))
+                .andExpect(jsonPath("$.posts[0].authorProfileImageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.posts[0].content").doesNotExist())
                 .andExpect(jsonPath("$.posts[1].id").value(ownPublicId))
                 .andExpect(jsonPath("$.posts[1].visibility").value("PUBLIC"))

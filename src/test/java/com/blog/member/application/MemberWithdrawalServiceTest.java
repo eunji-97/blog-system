@@ -15,6 +15,8 @@ import com.blog.member.domain.MemberErrorCode;
 import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
+import com.blog.member.domain.ProfileImageKey;
+import com.blog.member.domain.ProfileImageType;
 import com.blog.member.infrastructure.MemberRepository;
 import java.time.Clock;
 import java.time.Instant;
@@ -42,6 +44,7 @@ class MemberWithdrawalServiceTest {
     @Mock private MemberRepository memberRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private ProfileImageStorage profileImageStorage;
 
     private MemberService memberService;
 
@@ -52,12 +55,15 @@ class MemberWithdrawalServiceTest {
                         memberRepository,
                         passwordEncoder,
                         eventPublisher,
+                        profileImageStorage,
                         Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
     }
 
     @Test
     void withdrawsActiveMemberAnonymizesDataRecordsTimestampAndPublishesEvent() {
         Member member = createMember(15L);
+        ProfileImageKey imageKey = ProfileImageKey.generate(ProfileImageType.PNG);
+        member.changeProfileImage(imageKey);
         given(memberRepository.findByIdAndStatus(15L, MemberStatus.ACTIVE))
                 .willReturn(Optional.of(member));
         given(passwordEncoder.matches("Current1!", CURRENT_HASH)).willReturn(true);
@@ -70,7 +76,9 @@ class MemberWithdrawalServiceTest {
         assertThat(member.getEmail()).isNull();
         assertThat(member.getNickname()).isNull();
         assertThat(member.getPasswordHash()).isNull();
+        assertThat(member.getProfileImageKey()).isNull();
         verify(eventPublisher).publishEvent(new MemberWithdrawnEvent(15L));
+        verify(eventPublisher).publishEvent(new ProfileImageDeletedEvent(imageKey));
     }
 
     @Test

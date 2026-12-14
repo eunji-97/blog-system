@@ -1,5 +1,6 @@
 package com.blog.post.application;
 
+import com.blog.member.application.ProfileImageUrlResolver;
 import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberDomainException;
 import com.blog.member.domain.MemberErrorCode;
@@ -55,7 +56,8 @@ public class PostService {
                                 content,
                                 resolvedVisibility,
                                 clock.instant()));
-        return PostResult.from(saved, author.getNickname().value());
+        AuthorSummary authorSummary = AuthorSummary.from(author);
+        return PostResult.from(saved, authorSummary.nickname(), authorSummary.profileImageUrl());
     }
 
     @Transactional(readOnly = true)
@@ -67,12 +69,12 @@ public class PostService {
                                 requesterMemberId, MemberStatus.ACTIVE))) {
             throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);
         }
-        String authorNickname =
+        AuthorSummary authorSummary =
                 memberRepository
                         .findByIdAndStatus(post.getAuthorId(), MemberStatus.ACTIVE)
-                        .map(member -> member.getNickname().value())
-                        .orElse(WITHDRAWN_AUTHOR_NICKNAME);
-        return PostResult.from(post, authorNickname);
+                        .map(AuthorSummary::from)
+                        .orElse(AuthorSummary.WITHDRAWN);
+        return PostResult.from(post, authorSummary.nickname(), authorSummary.profileImageUrl());
     }
 
     @Transactional(readOnly = true)
@@ -95,10 +97,14 @@ public class PostService {
                                 author.getId(), PostStatus.ACTIVE, pageable)
                         : postRepository.findAllByAuthorIdAndStatusAndVisibility(
                                 author.getId(), PostStatus.ACTIVE, visibility, pageable);
-        String authorNickname = author.getNickname().value();
+        AuthorSummary authorSummary = AuthorSummary.from(author);
         List<PostSummaryResult> summaries =
                 postPage.getContent().stream()
-                        .map(post -> PostSummaryResult.from(post, authorNickname))
+                        .map(post ->
+                                PostSummaryResult.from(
+                                        post,
+                                        authorSummary.nickname(),
+                                        authorSummary.profileImageUrl()))
                         .toList();
         return new PostPageResult(
                 summaries,
@@ -127,7 +133,8 @@ public class PostService {
             throw new PostDomainException(PostErrorCode.POST_ACCESS_DENIED);
         }
         post.update(newTitle, newContent, visibility, clock.instant());
-        return PostResult.from(post, author.getNickname().value());
+        AuthorSummary authorSummary = AuthorSummary.from(author);
+        return PostResult.from(post, authorSummary.nickname(), authorSummary.profileImageUrl());
     }
 
     @Transactional
@@ -177,22 +184,18 @@ public class PostService {
                     postPage.hasNext());
         }
         Set<Long> authorIds = posts.stream().map(Post::getAuthorId).collect(Collectors.toSet());
-        Map<Long, String> nicknamesByAuthorId =
+        Map<Long, AuthorSummary> authorsById =
                 memberRepository.findAllById(authorIds).stream()
-                        .collect(
-                                Collectors.toMap(
-                                        Member::getId,
-                                        member ->
-                                                member.isWithdrawn()
-                                                        ? WITHDRAWN_AUTHOR_NICKNAME
-                                                        : member.getNickname().value()));
+                        .collect(Collectors.toMap(Member::getId, AuthorSummary::from));
         List<PostSummaryResult> summaries =
                 posts.stream()
-                        .map(post ->
-                                PostSummaryResult.from(
-                                        post,
-                                        nicknamesByAuthorId.getOrDefault(
-                                                post.getAuthorId(), WITHDRAWN_AUTHOR_NICKNAME)))
+                        .map(post -> {
+                            AuthorSummary summary =
+                                    authorsById.getOrDefault(
+                                            post.getAuthorId(), AuthorSummary.WITHDRAWN);
+                            return PostSummaryResult.from(
+                                    post, summary.nickname(), summary.profileImageUrl());
+                        })
                         .toList();
         return new PostPageResult(
                 summaries,
@@ -201,5 +204,20 @@ public class PostService {
                 postPage.getTotalElements(),
                 postPage.getTotalPages(),
                 postPage.hasNext());
+    }
+
+    private record AuthorSummary(String nickname, String profileImageUrl) {
+
+        private static final AuthorSummary WITHDRAWN =
+                new AuthorSummary(WITHDRAWN_AUTHOR_NICKNAME, null);
+
+        private static AuthorSummary from(Member member) {
+            if (member.isWithdrawn()) {
+                return WITHDRAWN;
+            }
+            return new AuthorSummary(
+                    member.getNickname().value(),
+                    ProfileImageUrlResolver.toUrl(member.getProfileImageKey()));
+        }
     }
 }

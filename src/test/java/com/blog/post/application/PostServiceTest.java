@@ -16,6 +16,8 @@ import com.blog.member.domain.MemberErrorCode;
 import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
+import com.blog.member.domain.ProfileImageKey;
+import com.blog.member.domain.ProfileImageType;
 import com.blog.member.infrastructure.MemberRepository;
 import com.blog.post.domain.Post;
 import com.blog.post.domain.PostContent;
@@ -64,6 +66,8 @@ class PostServiceTest {
     @Test
     void createsPublicDefaultAndPrivatePostsForActiveMember() {
         Member author = createActiveMember(10L, "author@blog.com", "작성자1");
+        ProfileImageKey imageKey = ProfileImageKey.generate(ProfileImageType.PNG);
+        author.changeProfileImage(imageKey);
         given(memberRepository.findByIdAndStatus(10L, MemberStatus.ACTIVE))
                 .willReturn(Optional.of(author));
         given(postRepository.save(any(Post.class)))
@@ -83,6 +87,8 @@ class PostServiceTest {
         assertThat(defaultPublic.visibility()).isEqualTo(PostVisibility.PUBLIC);
         assertThat(defaultPublic.authorId()).isEqualTo(10L);
         assertThat(defaultPublic.authorNickname()).isEqualTo("작성자1");
+        assertThat(defaultPublic.authorProfileImageUrl())
+                .isEqualTo("/api/v1/profile-images/" + imageKey.value());
         assertThat(defaultPublic.createdAt()).isEqualTo(FIXED_NOW);
         assertThat(defaultPublic.updatedAt()).isEqualTo(FIXED_NOW);
         assertThat(explicitPrivate.visibility()).isEqualTo(PostVisibility.PRIVATE);
@@ -117,6 +123,8 @@ class PostServiceTest {
     void findsPublicPostAndResolvesWithdrawnAuthorLabel() {
         Post publicPost = createPost(5L, 10L, "공개 글", PostVisibility.PUBLIC);
         Member author = createActiveMember(10L, "author@blog.com", "작성자1");
+        ProfileImageKey imageKey = ProfileImageKey.generate(ProfileImageType.JPEG);
+        author.changeProfileImage(imageKey);
         given(postRepository.findByIdAndStatus(5L, PostStatus.ACTIVE))
                 .willReturn(Optional.of(publicPost));
         given(memberRepository.findByIdAndStatus(10L, MemberStatus.ACTIVE))
@@ -127,8 +135,11 @@ class PostServiceTest {
         PostResult withdrawnResult = postService.findById(5L, null);
 
         assertThat(activeResult.authorNickname()).isEqualTo("작성자1");
+        assertThat(activeResult.authorProfileImageUrl())
+                .isEqualTo("/api/v1/profile-images/" + imageKey.value());
         assertThat(withdrawnResult.authorNickname())
                 .isEqualTo(PostService.WITHDRAWN_AUTHOR_NICKNAME);
+        assertThat(withdrawnResult.authorProfileImageUrl()).isNull();
 
         assertThatThrownBy(() -> postService.findById(null, null))
                 .isInstanceOf(PostDomainException.class)
@@ -195,7 +206,10 @@ class PostServiceTest {
         Post postB = createPost(2L, 20L, "글B", PostVisibility.PUBLIC);
         Post postC = createPost(3L, 30L, "글C", PostVisibility.PUBLIC);
         Member activeAuthor = createActiveMember(10L, "a@blog.com", "활성회원1");
+        ProfileImageKey activeKey = ProfileImageKey.generate(ProfileImageType.PNG);
+        activeAuthor.changeProfileImage(activeKey);
         Member withdrawnAuthor = createActiveMember(20L, "b@blog.com", "탈퇴회원2");
+        withdrawnAuthor.changeProfileImage(ProfileImageKey.generate(ProfileImageType.JPEG));
         withdrawnAuthor.withdraw(FIXED_NOW);
         Page<Post> populatedPage =
                 new PageImpl<>(List.of(postA, postB, postC), PageRequest.of(0, 100), 101L);
@@ -216,6 +230,9 @@ class PostServiceTest {
                         "활성회원1",
                         PostService.WITHDRAWN_AUTHOR_NICKNAME,
                         PostService.WITHDRAWN_AUTHOR_NICKNAME);
+        assertThat(result.posts())
+                .extracting(PostSummaryResult::authorProfileImageUrl)
+                .containsExactly("/api/v1/profile-images/" + activeKey.value(), null, null);
         assertThat(result.totalElements()).isEqualTo(101L);
         assertThat(result.totalPages()).isEqualTo(2);
         assertThat(result.hasNext()).isTrue();
@@ -245,6 +262,7 @@ class PostServiceTest {
 
         assertThat(allMine.posts()).hasSize(1);
         assertThat(allMine.posts().getFirst().authorNickname()).isEqualTo("작성자1");
+        assertThat(allMine.posts().getFirst().authorProfileImageUrl()).isNull();
         assertThat(filtered.posts()).hasSize(1);
         assertThat(filtered.posts().getFirst().visibility()).isEqualTo(PostVisibility.PRIVATE);
 

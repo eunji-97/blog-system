@@ -12,6 +12,14 @@ spring:
     hibernate:
       ddl-auto: create-drop
     open-in-view: false
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
+storage:
+  profile-image:
+    root-dir: ${java.io.tmpdir}/blog-system-test-profile-images
 
 security:
   jwt:

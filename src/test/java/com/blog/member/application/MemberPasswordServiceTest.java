@@ -44,6 +44,7 @@ class MemberPasswordServiceTest {
     @Mock private MemberRepository memberRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private ApplicationEventPublisher eventPublisher;
+    @Mock private ProfileImageStorage profileImageStorage;
 
     private MemberService memberService;
 
@@ -54,6 +55,7 @@ class MemberPasswordServiceTest {
                         memberRepository,
                         passwordEncoder,
                         eventPublisher,
+                        profileImageStorage,
                         Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
     }
 

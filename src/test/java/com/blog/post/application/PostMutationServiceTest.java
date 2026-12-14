@@ -15,6 +15,8 @@ import com.blog.member.domain.MemberErrorCode;
 import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
+import com.blog.member.domain.ProfileImageKey;
+import com.blog.member.domain.ProfileImageType;
 import com.blog.member.infrastructure.MemberRepository;
 import com.blog.post.domain.Post;
 import com.blog.post.domain.PostContent;
@@ -58,6 +60,8 @@ class PostMutationServiceTest {
     @Test
     void updatesOwnedActivePostAndPreservesCreatedAt() {
         Member owner = createActiveMember(10L, "owner@blog.com", "소유자1");
+        ProfileImageKey imageKey = ProfileImageKey.generate(ProfileImageType.WEBP);
+        owner.changeProfileImage(imageKey);
         Post post = createPost(100L, 10L, "원래 제목", "원래 본문", PostVisibility.PUBLIC);
         given(memberRepository.findByIdAndStatus(10L, MemberStatus.ACTIVE))
                 .willReturn(Optional.of(owner));
@@ -73,6 +77,8 @@ class PostMutationServiceTest {
         assertThat(result.visibility()).isEqualTo(PostVisibility.PRIVATE);
         assertThat(result.authorId()).isEqualTo(10L);
         assertThat(result.authorNickname()).isEqualTo("소유자1");
+        assertThat(result.authorProfileImageUrl())
+                .isEqualTo("/api/v1/profile-images/" + imageKey.value());
         assertThat(result.createdAt()).isEqualTo(CREATED_AT);
         assertThat(result.updatedAt()).isEqualTo(MUTATED_AT);
     }

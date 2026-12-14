@@ -5,5 +5,6 @@ public enum ErrorCategory {
     UNAUTHORIZED,
     FORBIDDEN,
     NOT_FOUND,
-    CONFLICT
+    CONFLICT,
+    PAYLOAD_TOO_LARGE
 }

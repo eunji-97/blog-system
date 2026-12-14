@@ -3,6 +3,7 @@ package com.blog.post.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -103,6 +104,7 @@ class PostMutationApiTest {
                 .andExpect(jsonPath("$.visibility").value("PUBLIC"))
                 .andExpect(jsonPath("$.authorId").value(owner.getId()))
                 .andExpect(jsonPath("$.authorNickname").value("소유자1"))
+                .andExpect(jsonPath("$.authorProfileImageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.createdAt").value(createdAt))
                 .andExpect(jsonPath("$.updatedAt").isNotEmpty())
                 .andExpect(content().string(not(containsString("owner@blog.com"))))

@@ -51,7 +51,8 @@ public class SecurityConfig {
                                 .requestMatchers(
                                         HttpMethod.GET,
                                         API_V1_PREFIX + "/posts",
-                                        API_V1_PREFIX + "/posts/*")
+                                        API_V1_PREFIX + "/posts/*",
+                                        API_V1_PREFIX + "/profile-images/*")
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())

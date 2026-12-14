@@ -26,7 +26,7 @@ import lombok.ToString;
         })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@ToString(of = {"id", "email", "nickname", "status", "withdrawnAt"})
+@ToString(of = {"id", "email", "nickname", "profileImageKey", "status", "withdrawnAt"})
 public class Member {
 
     private static final int PASSWORD_HASH_MAX_LENGTH = 255;
@@ -57,6 +57,16 @@ public class Member {
             name = "value",
             column = @Column(name = "nickname", nullable = true, length = Nickname.MAX_LENGTH))
     private Nickname nickname;
+
+    @Embedded
+    @AttributeOverride(
+            name = "value",
+            column =
+                    @Column(
+                            name = "profile_image_key",
+                            nullable = true,
+                            length = ProfileImageKey.MAX_LENGTH))
+    private ProfileImageKey profileImageKey;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = STATUS_MAX_LENGTH)
@@ -105,6 +115,20 @@ public class Member {
         this.passwordHash = newPasswordHash;
     }
 
+    public void changeProfileImage(ProfileImageKey newProfileImageKey) {
+        ensureActive();
+        if (newProfileImageKey == null) {
+            throw new MemberDomainException(MemberErrorCode.INVALID_PROFILE_IMAGE);
+        }
+        this.profileImageKey = newProfileImageKey;
+    }
+
+    @SuppressWarnings("PMD.NullAssignment")
+    public void removeProfileImage() {
+        ensureActive();
+        this.profileImageKey = null;
+    }
+
     @SuppressWarnings("PMD.NullAssignment")
     public void withdraw(Instant withdrawnAt) {
         ensureActive();
@@ -116,6 +140,7 @@ public class Member {
         this.email = null;
         this.nickname = null;
         this.passwordHash = null;
+        this.profileImageKey = null;
     }
 
     private void ensureActive() {

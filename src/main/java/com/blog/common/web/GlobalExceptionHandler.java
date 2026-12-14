@@ -15,6 +15,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 @Slf4j
 @RestControllerAdvice
@@ -26,7 +28,8 @@ public class GlobalExceptionHandler {
                     ErrorCategory.UNAUTHORIZED, HttpStatus.UNAUTHORIZED,
                     ErrorCategory.FORBIDDEN, HttpStatus.FORBIDDEN,
                     ErrorCategory.NOT_FOUND, HttpStatus.NOT_FOUND,
-                    ErrorCategory.CONFLICT, HttpStatus.CONFLICT);
+                    ErrorCategory.CONFLICT, HttpStatus.CONFLICT,
+                    ErrorCategory.PAYLOAD_TOO_LARGE, HttpStatus.CONTENT_TOO_LARGE);
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusinessException(BusinessException exception) {
@@ -57,6 +60,18 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleTypeMismatch() {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(CommonErrorCode.INVALID_INPUT));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingMultipartPart() {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(CommonErrorCode.INVALID_INPUT));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ErrorResponse> handleMaxUploadSizeExceeded() {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+                .body(ErrorResponse.of(CommonErrorCode.PAYLOAD_TOO_LARGE));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

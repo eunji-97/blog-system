@@ -11,10 +11,11 @@ public record PostResult(
         PostVisibility visibility,
         Long authorId,
         String authorNickname,
+        String authorProfileImageUrl,
         Instant createdAt,
         Instant updatedAt) {
 
-    public static PostResult from(Post post, String authorNickname) {
+    public static PostResult from(Post post, String authorNickname, String authorProfileImageUrl) {
         return new PostResult(
                 post.getId(),
                 post.getTitle().value(),
@@ -22,6 +23,7 @@ public record PostResult(
                 post.getVisibility(),
                 post.getAuthorId(),
                 authorNickname,
+                authorProfileImageUrl,
                 post.getCreatedAt(),
                 post.getUpdatedAt());
     }

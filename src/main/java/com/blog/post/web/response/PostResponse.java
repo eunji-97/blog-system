@@ -11,6 +11,7 @@ public record PostResponse(
         PostVisibility visibility,
         Long authorId,
         String authorNickname,
+        String authorProfileImageUrl,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -22,6 +23,7 @@ public record PostResponse(
                 result.visibility(),
                 result.authorId(),
                 result.authorNickname(),
+                result.authorProfileImageUrl(),
                 result.createdAt(),
                 result.updatedAt());
     }

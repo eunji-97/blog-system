@@ -104,6 +104,11 @@ class SecurityFilterTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string("post:1"))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(get("/api/v1/profile-images/sample.png"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("image:sample.png"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
     }
 
     @Test
@@ -237,6 +242,11 @@ class SecurityFilterTest {
         @GetMapping("/posts/{postId}")
         String post(@PathVariable Long postId) {
             return "post:" + postId;
+        }
+
+        @GetMapping("/profile-images/{fileName}")
+        String profileImage(@PathVariable String fileName) {
+            return "image:" + fileName;
         }
     }
 }

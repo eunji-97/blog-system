@@ -10,16 +10,19 @@ public record PostSummaryResult(
         PostVisibility visibility,
         Long authorId,
         String authorNickname,
+        String authorProfileImageUrl,
         Instant createdAt,
         Instant updatedAt) {
 
-    public static PostSummaryResult from(Post post, String authorNickname) {
+    public static PostSummaryResult from(
+            Post post, String authorNickname, String authorProfileImageUrl) {
         return new PostSummaryResult(
                 post.getId(),
                 post.getTitle().value(),
                 post.getVisibility(),
                 post.getAuthorId(),
                 authorNickname,
+                authorProfileImageUrl,
                 post.getCreatedAt(),
                 post.getUpdatedAt());
     }

@@ -2,8 +2,10 @@ package com.blog.post.web;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
@@ -30,7 +32,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
@@ -156,6 +160,29 @@ class PostCreateAndReadApiTest {
     void readsPublicPostWithoutAuthAndDisplaysWithdrawnAuthorLabel() throws Exception {
         Member author = registerAndLoad("author@blog.com", "Strong1!", "작성자1");
         String token = jwtTokenProvider.createAccessToken(author.getId());
+        byte[] pngBytes = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        String profileImageUrl =
+                objectMapper
+                        .readTree(
+                                mockMvc.perform(
+                                                multipart(
+                                                                HttpMethod.PUT,
+                                                                "/api/v1/members/me/profile-image")
+                                                        .file(
+                                                                new MockMultipartFile(
+                                                                        "file",
+                                                                        "a.png",
+                                                                        "image/png",
+                                                                        pngBytes))
+                                                        .header(
+                                                                HttpHeaders.AUTHORIZATION,
+                                                                "Bearer " + token))
+                                        .andExpect(status().isOk())
+                                        .andReturn()
+                                        .getResponse()
+                                        .getContentAsString())
+                        .get("profileImageUrl")
+                        .asString();
         long postId = createPost(token, "공개 글", "상세 본문", PostVisibility.PUBLIC);
 
         mockMvc.perform(get("/api/v1/posts/{postId}", postId))
@@ -165,6 +192,7 @@ class PostCreateAndReadApiTest {
                 .andExpect(jsonPath("$.content").value("상세 본문"))
                 .andExpect(jsonPath("$.visibility").value("PUBLIC"))
                 .andExpect(jsonPath("$.authorNickname").value("작성자1"))
+                .andExpect(jsonPath("$.authorProfileImageUrl").value(profileImageUrl))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
 
         mockMvc.perform(
@@ -179,7 +207,8 @@ class PostCreateAndReadApiTest {
         mockMvc.perform(get("/api/v1/posts/{postId}", postId))
                 .andExpect(status().isOk())
                 .andExpect(
-                        jsonPath("$.authorNickname").value(PostService.WITHDRAWN_AUTHOR_NICKNAME));
+                        jsonPath("$.authorNickname").value(PostService.WITHDRAWN_AUTHOR_NICKNAME))
+                .andExpect(jsonPath("$.authorProfileImageUrl").value(nullValue()));
 
         mockMvc.perform(get("/api/v1/posts/{postId}", 999999L))
                 .andExpect(status().isNotFound())
@@ -245,6 +274,7 @@ class PostCreateAndReadApiTest {
                 .andExpect(jsonPath("$.posts[0].visibility").value("PUBLIC"))
                 .andExpect(jsonPath("$.posts[0].content").doesNotExist())
                 .andExpect(jsonPath("$.posts[0].authorNickname").value("작성자1"))
+                .andExpect(jsonPath("$.posts[0].authorProfileImageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(1))
                 .andExpect(jsonPath("$.totalElements").value(2))

@@ -8,6 +8,8 @@ import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberStatus;
 import com.blog.member.domain.Nickname;
 import com.blog.member.domain.PasswordHash;
+import com.blog.member.domain.ProfileImageKey;
+import com.blog.member.domain.ProfileImageType;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.util.Optional;
@@ -88,14 +90,20 @@ class MemberRepositoryTest {
     void persistsWithdrawnMemberWithNullPersonalDataAndExcludesFromActiveQueries() {
         Email email = new Email("withdraw@blog.com");
         Nickname nickname = new Nickname("탈퇴예정1");
+        ProfileImageKey imageKey = ProfileImageKey.generate(ProfileImageType.PNG);
         Member saved = memberRepository.saveAndFlush(Member.register(email, VALID_HASH, nickname));
-        Long memberId = saved.getId();
+        saved.changeProfileImage(imageKey);
+        entityManager.flush();
+        entityManager.clear();
 
+        Long memberId = saved.getId();
+        Member withImage = memberRepository.findById(memberId).orElseThrow();
+        assertThat(withImage.getProfileImageKey()).isEqualTo(imageKey);
         assertThat(memberRepository.findByIdAndStatus(memberId, MemberStatus.ACTIVE)).isPresent();
         assertThat(memberRepository.findByEmailAndStatus(email, MemberStatus.ACTIVE)).isPresent();
         assertThat(memberRepository.existsByIdAndStatus(memberId, MemberStatus.ACTIVE)).isTrue();
 
-        saved.withdraw(WITHDRAWN_AT);
+        withImage.withdraw(WITHDRAWN_AT);
         entityManager.flush();
         entityManager.clear();
 
@@ -106,6 +114,7 @@ class MemberRepositoryTest {
         assertThat(reloaded.getEmail()).isNull();
         assertThat(reloaded.getNickname()).isNull();
         assertThat(reloaded.getPasswordHash()).isNull();
+        assertThat(reloaded.getProfileImageKey()).isNull();
 
         assertThat(memberRepository.findByIdAndStatus(memberId, MemberStatus.ACTIVE)).isEmpty();
         assertThat(memberRepository.findByEmailAndStatus(email, MemberStatus.ACTIVE)).isEmpty();

@@ -18,6 +18,7 @@ class MemberWithdrawalTest {
     @Test
     void withdrawsMemberTransitionsStatusRecordsTimestampAndAnonymizesPersonalData() {
         Member member = Member.register(VALID_EMAIL, VALID_PASSWORD_HASH, VALID_NICKNAME);
+        member.changeProfileImage(ProfileImageKey.generate(ProfileImageType.PNG));
 
         member.withdraw(WITHDRAWN_AT);
 
@@ -27,6 +28,7 @@ class MemberWithdrawalTest {
         assertThat(member.getEmail()).isNull();
         assertThat(member.getNickname()).isNull();
         assertThat(member.getPasswordHash()).isNull();
+        assertThat(member.getProfileImageKey()).isNull();
         assertThat(member.toString())
                 .contains("WITHDRAWN")
                 .contains(WITHDRAWN_AT.toString())

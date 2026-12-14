@@ -10,6 +10,7 @@ public record PostSummaryResponse(
         PostVisibility visibility,
         Long authorId,
         String authorNickname,
+        String authorProfileImageUrl,
         Instant createdAt,
         Instant updatedAt) {
 
@@ -20,6 +21,7 @@ public record PostSummaryResponse(
                 result.visibility(),
                 result.authorId(),
                 result.authorNickname(),
+                result.authorProfileImageUrl(),
                 result.createdAt(),
                 result.updatedAt());
     }

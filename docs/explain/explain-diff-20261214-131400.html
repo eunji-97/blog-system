@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explain Diff — blog-system 회원 프로필 이미지 (매직 바이트 · 로컬 저장소 · 트랜잭션 파일 정리 · 게시물 연동)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --purple: #c084fc;
+      --purple-bg: rgba(192, 132, 252, 0.14);
+      --code-bg: #0b1120;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.98rem; color: #fff; }
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover { color: #fff; background: var(--surface); }
+    .quiz-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .progress-wrap { width: 100%; height: 3px; background: var(--surface); }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--accent), var(--purple));
+      transition: width 0.15s ease;
+    }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 80px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.13), rgba(192, 132, 252, 0.14));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: 1.6rem; color: #fff; line-height: 1.3; }
+    .hero p { margin: 0 0 18px; color: var(--muted); font-size: 0.98rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .kpi { background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; margin-top: 4px; color: #fff; }
+    .kpi-value .plus { color: var(--green); }
+    .kpi-value .minus { color: var(--red); }
+
+    section { margin-top: 34px; scroll-margin-top: 84px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .step-tag {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .section-header h2 { margin: 0; font-size: 1.35rem; color: #fff; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.08rem; color: #fff; }
+    .card p { margin: 0 0 12px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.info { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); background: var(--accent-soft); }
+    .badge.good { color: var(--green); border-color: rgba(34, 197, 94, 0.35); background: var(--green-bg); }
+    .badge.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: var(--amber-bg); }
+    .badge.purple { color: var(--purple); border-color: rgba(192, 132, 252, 0.35); background: var(--purple-bg); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; background: var(--surface-2); }
+    td code, p code, li code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+    .stat-plus { color: var(--green); font-family: var(--mono); font-weight: 600; }
+    .stat-minus { color: var(--red); font-family: var(--mono); font-weight: 600; }
+
+    .diagram-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    .diagram-caption { font-size: 0.84rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    .walk-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+      scroll-margin-top: 84px;
+    }
+    .walk-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .walk-title h3 { margin: 0; font-size: 1.1rem; color: #fff; }
+    .file-chip {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .diff-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 0;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+    .diff-line { display: block; padding: 0 14px; white-space: pre; }
+    .diff-add { background: rgba(34, 197, 94, 0.14); color: #86efac; }
+    .diff-del { background: rgba(248, 113, 113, 0.15); color: #fca5a5; }
+    .diff-hunk { color: var(--accent); background: rgba(56, 189, 248, 0.08); margin: 4px 0; }
+    .diff-ctx { color: #cbd5e1; }
+
+    .callout {
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      border-left: 4px solid var(--accent);
+      background: var(--surface-2);
+    }
+    .callout.warn { border-left-color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+    .callout.sec { border-left-color: var(--purple); background: rgba(192, 132, 252, 0.08); }
+    .callout.good { border-left-color: var(--green); background: rgba(34, 197, 94, 0.08); }
+    .callout-title { font-weight: 700; margin-bottom: 4px; color: #fff; }
+
+    .quiz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .quiz-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .quiz-num { font-family: var(--mono); font-weight: 700; color: var(--accent); font-size: 0.86rem; }
+    .quiz-aspect {
+      font-size: 0.78rem;
+      color: var(--purple);
+      background: var(--purple-bg);
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+    .quiz-q { font-size: 1.02rem; font-weight: 600; color: #fff; margin: 0 0 12px; }
+    .options { display: grid; gap: 8px; }
+    .opt-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .opt-label:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .opt-label input { margin-top: 4px; accent-color: var(--accent); }
+    .opt-label.correct-choice { border-color: var(--green); background: var(--green-bg); }
+    .opt-label.wrong-choice { border-color: var(--red); background: var(--red-bg); }
+
+    .quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+    .btn {
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: #fff; }
+
+    .feedback {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      font-size: 0.91rem;
+      border: 1px solid var(--border);
+    }
+    .feedback.show { display: block; }
+    .feedback.ok { background: var(--green-bg); border-color: rgba(34, 197, 94, 0.45); }
+    .feedback.ng { background: var(--red-bg); border-color: rgba(248, 113, 113, 0.45); }
+    .feedback a { color: var(--accent); font-weight: 600; }
+
+    .gate-banner {
+      display: none;
+      border-radius: 14px;
+      padding: 22px;
+      margin-top: 20px;
+      border: 2px solid var(--border);
+    }
+    .gate-banner.show { display: block; }
+    .gate-banner.pass { background: rgba(34, 197, 94, 0.12); border-color: var(--green); }
+    .gate-banner.hold { background: rgba(251, 191, 36, 0.12); border-color: var(--amber); }
+    .gate-banner h3 { margin: 0 0 8px; font-size: 1.25rem; color: #fff; }
+    .gate-banner ul { margin: 10px 0 0; padding-left: 20px; }
+    .gate-banner a { color: var(--accent); font-weight: 600; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    li { margin-bottom: 6px; }
+    footer {
+      margin-top: 50px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">EXPLAIN-DIFF</span>
+        <span>blog-system · 회원 프로필 이미지 (Phase 0–4)</span>
+      </div>
+      <nav class="nav-links" aria-label="문서 목차">
+        <a href="#context">1. 맥락</a>
+        <a href="#intuition">2. 직관</a>
+        <a href="#walkthrough">3. 해설</a>
+        <a href="#quiz">4. PR 게이트 퀴즈</a>
+        <span id="quiz-pill" class="quiz-pill">퀴즈 0/5 완료</span>
+      </nav>
+    </div>
+    <div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>회원 프로필 이미지: 매직 바이트 검증 · 로컬 저장소 추상화 · 트랜잭션 파일 정리 · 게시물 N+1 0건 연동</h1>
+      <p>
+        회원이 <code>JPEG</code>·<code>PNG</code>·<code>WEBP</code> 프로필 이미지를 안전하게 업로드·교체·삭제하고 공개 조회할 수 있도록 구현하며,
+        회원 응답(<code>profileImageUrl</code>)과 게시물 응답(<code>authorProfileImageUrl</code>) 전체에 추가 DB 쿼리 없이 연동한 변경분입니다.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">변경 파일 수</div>
+          <div class="kpi-value">58개 <span style="font-size:0.76rem;color:var(--muted);">(수정 31 · 신규 27)</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">코드/문서 증감</div>
+          <div class="kpi-value"><span class="plus">+2,168</span> / <span class="minus">-35</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">품질 게이트</div>
+          <div class="kpi-value" style="color:var(--green);">53 테스트 · 경고 0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">PITest 변이 탐지</div>
+          <div class="kpi-value" style="color:var(--accent);">309/312 (99%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 섹션 1: 맥락 -->
+    <section id="context">
+      <div class="section-header">
+        <span class="step-tag">SECTION 1</span>
+        <h2>맥락 (Context)</h2>
+      </div>
+
+      <div class="card">
+        <h3>해결하는 문제와 변경 배경</h3>
+        <p>
+          블로그 회원 프로필과 게시물 작성자 영역에 <strong>프로필 이미지</strong>를 표시할 수 있어야 합니다.
+          단순 파일 저장은 <strong>① 확장자/Content-Type 위조 공격</strong>, <strong>② 경로 탐색(<code>../</code>) 공격</strong>,
+          <strong>③ DB 롤백 시 깨진 이미지·고아 파일 잔존</strong>, <strong>④ 게시물 목록 N+1 쿼리</strong> 문제를 유발합니다.
+        </p>
+        <p>
+          이 변경분은 <code>ProfileImageStorage</code> 포트 인터페이스 뒤에 로컬 디스크 저장소를 두고 추후 S3 구현체로 교체할 수 있게 추상화하면서,
+          매직 바이트 시그니처 검증, UUID v4 파일 키, <code>@TransactionalEventListener</code>(<code>AFTER_COMMIT</code>/<code>AFTER_ROLLBACK</code>),
+          기존 배치 조회 재사용으로 위 4가지 문제를 구조적으로 차단합니다.
+        </p>
+        <div class="badge-row">
+          <span class="badge info">Domain: 06-profile-image.md (R41–R47)</span>
+          <span class="badge good">Spec: 06-profile-image.md (AC79–AC93)</span>
+          <span class="badge purple">ADR-0010: 로컬 저장소 추상화 · 매직 바이트 · 트랜잭션 정리</span>
+          <span class="badge warn">ArchUnit: post → member 단방향 &amp; 도메인 순수성 유지</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>변경된 파일 요약 (총 58개 파일 · +2,168 / -35줄)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>분류</th>
+              <th>주요 파일</th>
+              <th>변경 역할</th>
+              <th>증감</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge warn">공통·설정</span></td>
+              <td><code>ErrorCategory.java</code>, <code>CommonErrorCode.java</code>, <code>GlobalExceptionHandler.java</code>, <code>SecurityConfig.java</code>, <code>application.yml</code>, <code>.gitignore</code></td>
+              <td>HTTP <code>413</code>(<code>CONTENT_TOO_LARGE</code>)·누락 파트 <code>400</code> 매핑, <code>GET /profile-images/*</code> 공개 허용, 멀티파트 5MB·저장 디렉터리 설정</td>
+              <td><span class="stat-plus">+30</span> / <span class="stat-minus">-3</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">프로필 도메인</span></td>
+              <td><code>ProfileImageType.java</code>, <code>ProfileImageKey.java</code>, <code>ProfileImageValidator.java</code> <span class="badge good">신규 3</span>, <code>Member.java</code>, <code>MemberErrorCode.java</code>, <code>MemberDomainException.java</code></td>
+              <td>매직 바이트 탐지, UUID v4 키, 0바이트·5MB·위조 검증, <code>Member.profileImageKey</code> 변경·삭제·탈퇴 비식별화</td>
+              <td><span class="stat-plus">+189</span> / <span class="stat-minus">-2</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">저장소·서비스·웹</span></td>
+              <td><code>ProfileImageStorage.java</code>, <code>LocalProfileImageStorage.java</code>, <code>ProfileImageStorageProperties.java</code>, <code>ProfileImageStorageEventListener.java</code>, <code>ProfileImageUrlResolver.java</code>, <code>ProfileImageController.java</code> <span class="badge good">신규 10</span>, <code>MemberService.java</code>, <code>MemberController.java</code>, <code>MemberResult.java</code>, <code>MemberResponse.java</code></td>
+              <td>로컬 저장소 구현, <code>AFTER_COMMIT</code>/<code>AFTER_ROLLBACK</code> 정리, <code>PUT</code>/<code>DELETE /members/me/profile-image</code>, <code>GET /profile-images/{fileName}</code> 불변 캐시 서빙</td>
+              <td><span class="stat-plus">+309</span> / <span class="stat-minus">-4</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">게시물 연동</span></td>
+              <td><code>PostService.java</code>, <code>PostResult.java</code>, <code>PostSummaryResult.java</code>, <code>PostResponse.java</code>, <code>PostSummaryResponse.java</code></td>
+              <td>내부 <code>AuthorSummary</code>로 기존 배치 조회에서 <code>authorProfileImageUrl</code> 동시 해석 (N+1 0건, 탈퇴 회원 <code>null</code>)</td>
+              <td><span class="stat-plus">+50</span> / <span class="stat-minus">-23</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge good">테스트</span></td>
+              <td>신규 9개(<code>ProfileImageKeyTest</code>, <code>ProfileImageValidatorTest</code>, <code>MemberProfileImageTest</code>, <code>LocalProfileImageStorageTest</code>, <code>ProfileImageStorageEventListenerTest</code>, <code>MemberProfileImageServiceTest</code>, <code>ProfileImageApiTest</code>, <code>GlobalMultipartExceptionHandlerTest</code>, <code>MemberProfileImageFlowE2ETest</code>) + 수정 13개</td>
+              <td>매직 바이트 최소 길이·5MB 경계·경로 탐색·트랜잭션 파일 정리·게시물 연동·전체 E2E 검증 (<code>AC79</code>–<code>AC93</code>)</td>
+              <td><span class="stat-plus">+1,234</span> / <span class="stat-minus">-3</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge purple">문서</span></td>
+              <td><code>docs/domain/06-profile-image.md</code>, <code>docs/spec/06-profile-image.md</code>, <code>docs/adr/0010-*.md</code>, <code>docs/plan/06-profile-image.md</code>, <code>docs/journal/2026-12-14.md</code></td>
+              <td>보편 언어·규칙(<code>R41</code>–<code>R47</code>)·인수 조건(<code>AC79</code>–<code>AC93</code>)·ADR·계획·일지 기록</td>
+              <td><span class="stat-plus">+356</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 섹션 2: 직관 -->
+    <section id="intuition">
+      <div class="section-header">
+        <span class="step-tag">SECTION 2</span>
+        <h2>직관 (Intuition)</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>핵심 아이디어 1: DB는 롤백되지만 디스크 파일은 롤백되지 않는다</h3>
+          <p>
+            기존 사진 <code>A.png</code>를 새 사진 <code>B.png</code>로 교체할 때 커밋 전에 <code>A.png</code>를 지우면 DB 롤백 시 <strong>깨진 이미지</strong>가 발생하고,
+            <code>B.png</code>를 쓰기만 하고 정리를 안 하면 롤백 시 <strong>고아 파일</strong>이 쌓입니다.
+          </p>
+          <p>
+            <code>@TransactionalEventListener</code>로 <strong><code>AFTER_COMMIT</code>에만 구 파일 <code>A.png</code>를 삭제</strong>하고,
+            <strong><code>AFTER_ROLLBACK</code>에만 신규 고아 파일 <code>B.png</code>를 삭제</strong>하면 DB와 파일 시스템 상태가 항상 일치합니다.
+          </p>
+        </div>
+        <div class="card">
+          <h3>핵심 아이디어 2: 키만 컬럼 저장 → 게시물 N+1 0건 + 무제한 캐시</h3>
+          <p>
+            이미지 바이너리는 디스크(추후 S3)에 두고, <code>members.profile_image_key</code>에는 서버 생성 UUID 파일 키(예: <code>550e...png</code>)만 저장합니다.
+          </p>
+          <p>
+            덕분에 게시물 공개 목록 조회의 기존 <code>MemberRepository.findAllById()</code> 1회 <code>IN</code> 쿼리가 닉네임과 프로필 키를 한 번에 가져오고(N+1 0건),
+            교체할 때마다 새 UUID URL이 발급되므로 <code>GET /api/v1/profile-images/{fileName}</code>에 <code>max-age=31536000, immutable</code> 캐시를 안전하게 걸 수 있습니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 245" width="100%" height="auto" role="img" aria-label="프로필 이미지 교체 시 AFTER_COMMIT과 AFTER_ROLLBACK 분기 흐름">
+          <defs>
+            <marker id="arrB" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#22c55e" />
+            </marker>
+            <marker id="arrR" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#f87171" />
+            </marker>
+          </defs>
+          <!-- Transaction box -->
+          <rect x="16" y="18" width="380" height="208" rx="12" fill="#162033" stroke="#38bdf8" stroke-dasharray="6 4" stroke-width="1.5" />
+          <text x="32" y="42" fill="#38bdf8" font-size="12" font-weight="700">MemberService.uploadProfileImage() [@Transactional]</text>
+          <text x="32" y="68" fill="#e2e8f0" font-size="11">1. 매직 바이트 · 5MB · Content-Type 검증</text>
+          <text x="32" y="90" fill="#e2e8f0" font-size="11">2. 활성 회원 조회 (기존 키: A.png)</text>
+          <text x="32" y="112" fill="#86efac" font-size="11">3. 새 키 B.jpg 생성 → 디스크 저장 (store)</text>
+          <text x="32" y="134" fill="#fca5a5" font-family="monospace" font-size="11">4. publish(ProfileImageStoredEvent(B.jpg))</text>
+          <text x="32" y="156" fill="#e2e8f0" font-size="11">5. member.changeProfileImage(B.jpg) (DB UPDATE)</text>
+          <text x="32" y="178" fill="#c084fc" font-family="monospace" font-size="11">6. publish(ProfileImageDeletedEvent(A.png))</text>
+          <text x="32" y="206" fill="#94a3b8" font-size="10">※ 트랜잭션 종료까지 파일 삭제 리스너는 대기</text>
+
+          <!-- Branch Commit -->
+          <line x1="396" y1="84" x2="495" y2="66" stroke="#22c55e" stroke-width="2" marker-end="url(#arrG)" />
+          <text x="410" y="66" fill="#86efac" font-size="11" font-weight="700">DB 커밋 성공</text>
+
+          <rect x="502" y="18" width="460" height="94" rx="10" fill="#0f172a" stroke="#22c55e" stroke-width="1.5" />
+          <text x="518" y="42" fill="#86efac" font-size="12" font-weight="700">AFTER_COMMIT 실행 → onProfileImageDeleted(A.png)</text>
+          <text x="518" y="65" fill="#e2e8f0" font-size="11">• 기존 파일 A.png 디스크 삭제 (DB는 이미 B.jpg 확정됨)</text>
+          <text x="518" y="86" fill="#94a3b8" font-size="11">• 결과: DB = B.jpg, 디스크 = B.jpg (깨진 링크·고아 파일 0건)</text>
+
+          <!-- Branch Rollback -->
+          <line x1="396" y1="164" x2="495" y2="180" stroke="#f87171" stroke-width="2" marker-end="url(#arrR)" />
+          <text x="408" y="190" fill="#fca5a5" font-size="11" font-weight="700">DB 롤백 실패</text>
+
+          <rect x="502" y="132" width="460" height="94" rx="10" fill="#0f172a" stroke="#f87171" stroke-width="1.5" />
+          <text x="518" y="156" fill="#fca5a5" font-size="12" font-weight="700">AFTER_ROLLBACK 실행 → onProfileImageRollback(B.jpg)</text>
+          <text x="518" y="179" fill="#e2e8f0" font-size="11">• 방금 쓴 신규 파일 B.jpg 자동 삭제 (A.png 삭제는 실행 안 됨!)</text>
+          <text x="518" y="200" fill="#94a3b8" font-size="11">• 결과: DB = A.png, 디스크 = A.png (기존 프로필 사진 무사 보존)</text>
+        </svg>
+        <div class="diagram-caption">그림 1. <code>@TransactionalEventListener</code>의 <code>AFTER_COMMIT</code> / <code>AFTER_ROLLBACK</code>으로 DB 트랜잭션과 로컬 파일 정합성을 지키는 흐름</div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 185" width="100%" height="auto" role="img" aria-label="게시물 목록 조회에서 N+1 없이 작성자 닉네임과 프로필 이미지 URL을 동시에 해석하는 흐름">
+          <defs>
+            <marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+          </defs>
+          <rect x="16" y="18" width="278" height="148" rx="10" fill="#162033" stroke="#38bdf8" />
+          <text x="30" y="42" fill="#38bdf8" font-size="12" font-weight="700">Query 1: posts 페이지 조회</text>
+          <text x="30" y="66" fill="#e2e8f0" font-family="monospace" font-size="11">SELECT ... FROM posts</text>
+          <text x="30" y="84" fill="#e2e8f0" font-family="monospace" font-size="11">WHERE status='ACTIVE'</text>
+          <text x="30" y="102" fill="#e2e8f0" font-family="monospace" font-size="11">  AND visibility='PUBLIC'</text>
+          <text x="30" y="120" fill="#86efac" font-family="monospace" font-size="11">LIMIT 20 OFFSET 0</text>
+          <text x="30" y="146" fill="#94a3b8" font-size="10">작성자 ID Set 수집: {1, 2, 5}</text>
+
+          <line x1="294" y1="92" x2="336" y2="92" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr2)" />
+
+          <rect x="342" y="18" width="305" height="148" rx="10" fill="#162033" stroke="#c084fc" />
+          <text x="356" y="42" fill="#c084fc" font-size="12" font-weight="700">Query 2: members 단 1회 IN 조회</text>
+          <text x="356" y="66" fill="#e2e8f0" font-family="monospace" font-size="11">SELECT id, nickname,</text>
+          <text x="356" y="84" fill="#86efac" font-family="monospace" font-size="11">       profile_image_key, status</text>
+          <text x="356" y="102" fill="#fbbf24" font-family="monospace" font-size="11">FROM members WHERE id IN (1,2,5)</text>
+          <text x="356" y="130" fill="#94a3b8" font-size="10">• 닉네임 + 프로필 키를 같은 행에서 1번에 로드</text>
+          <text x="356" y="148" fill="#94a3b8" font-size="10">• 추가 쿼리 0건 (N+1 완전 차단)</text>
+
+          <line x1="647" y1="92" x2="689" y2="92" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr2)" />
+
+          <rect x="695" y="18" width="269" height="148" rx="10" fill="#162033" stroke="#22c55e" />
+          <text x="709" y="42" fill="#86efac" font-size="12" font-weight="700">AuthorSummary 메모리 Map</text>
+          <text x="709" y="68" fill="#e2e8f0" font-family="monospace" font-size="11">ACTIVE + 키 있음:</text>
+          <text x="709" y="84" fill="#86efac" font-family="monospace" font-size="10">  ("/api/v1/profile-images/...")</text>
+          <text x="709" y="108" fill="#e2e8f0" font-family="monospace" font-size="11">ACTIVE + 미등록 / WITHDRAWN:</text>
+          <text x="709" y="124" fill="#fbbf24" font-family="monospace" font-size="10">  authorProfileImageUrl = null</text>
+          <text x="709" y="148" fill="#94a3b8" font-size="10">탈퇴 회원 닉네임: "탈퇴한 회원"</text>
+        </svg>
+        <div class="diagram-caption">그림 2. <code>members.profile_image_key</code> 컬럼 저장으로 게시물 목록의 <code>authorProfileImageUrl</code> 확장 시 추가 DB 쿼리 0건 유지</div>
+      </div>
+    </section>
+
+    <!-- 섹션 3: 해설 -->
+    <section id="walkthrough">
+      <div class="section-header">
+        <span class="step-tag">SECTION 3</span>
+        <h2>해설 (Walkthrough)</h2>
+      </div>
+
+      <!-- Block 1 -->
+      <article id="walk-1" class="walk-block">
+        <div class="walk-title">
+          <h3>1. 매직 바이트 시그니처 검증 · UUID 파일 키 · 413 예외 매핑</h3>
+          <span class="file-chip">ProfileImageType.java · ProfileImageKey.java · ProfileImageValidator.java · GlobalExceptionHandler.java</span>
+        </div>
+        <p>
+          <code>ProfileImageType</code>은 <code>JPEG</code>(<code>FF D8 FF</code>), <code>PNG</code>(<code>89 50 4E 47 0D 0A 1A 0A</code>), <code>WEBP</code>(<code>RIFF</code>+<code>WEBP</code>)의 실제 바이트 헤더를 <code>Arrays.equals</code>로 대조합니다(<code>R41</code>).
+          <code>ProfileImageValidator</code>는 0바이트(`400`), 5MB 초과(`413`), 매직 바이트 불일치(`400`), 선언된 <code>Content-Type</code>과 실제 포맷 불일치(`400`)를 도메인 계층에서 차단합니다.
+          <code>ProfileImageKey</code>는 소문자 UUID v4와 허용 확장자(<code>.jpg</code>|<code>.png</code>|<code>.webp</code>) 정규식만 통과시켜 경로 탐색을 차단합니다(<code>R43</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ ProfileImageValidator.java (신규) @@</span>
+          <span class="diff-line diff-add">+    public static final int MAX_SIZE_BYTES = 5 * 1024 * 1024;</span>
+          <span class="diff-line diff-add">+    public static ProfileImageType validate(byte[] bytes, String declaredContentType) {</span>
+          <span class="diff-line diff-add">+        if (bytes == null || bytes.length == 0) { throw new MemberDomainException(INVALID_PROFILE_IMAGE, ...); }</span>
+          <span class="diff-line diff-add">+        if (bytes.length > MAX_SIZE_BYTES) { throw new MemberDomainException(PROFILE_IMAGE_TOO_LARGE); }</span>
+          <span class="diff-line diff-add">+        ProfileImageType detectedType = ProfileImageType.detect(bytes)</span>
+          <span class="diff-line diff-add">+                .orElseThrow(() -&gt; new MemberDomainException(INVALID_PROFILE_IMAGE));</span>
+          <span class="diff-line diff-add">+        validateDeclaredContentType(declaredContentType, detectedType);</span>
+          <span class="diff-line diff-add">+        return detectedType;</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-hunk">@@ GlobalExceptionHandler.java — HTTP 413(CONTENT_TOO_LARGE) 및 누락 파트 400 @@</span>
+          <span class="diff-line diff-add">+        ErrorCategory.PAYLOAD_TOO_LARGE, HttpStatus.CONTENT_TOO_LARGE);</span>
+          <span class="diff-line diff-add">+    @ExceptionHandler(MaxUploadSizeExceededException.class)</span>
+          <span class="diff-line diff-add">+    public ResponseEntity&lt;ErrorResponse&gt; handleMaxUploadSizeExceeded() {</span>
+          <span class="diff-line diff-add">+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)</span>
+          <span class="diff-line diff-add">+                .body(ErrorResponse.of(CommonErrorCode.PAYLOAD_TOO_LARGE));</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout sec">
+          <div class="callout-title">보안 포인트: 왜 Content-Type과 확장자만 믿으면 안 될까?</div>
+          공격자는 <code>&lt;script&gt;alert(1)&lt;/script&gt;</code>가 담긴 파일 이름을 <code>avatar.png</code>로 바꾸고 헤더를 <code>image/png</code>로 위조해 보낼 수 있습니다.
+          실제 파일 앞부분의 <strong>매직 바이트(파일 시그니처)</strong>를 검증하고, 원본 파일명을 완전히 버린 채 서버가 생성한 UUID + 정규화 확장자로만 저장해야 XSS·경로 탐색 공격을 동시에 막을 수 있습니다.
+        </div>
+      </article>
+
+      <!-- Block 2 -->
+      <article id="walk-2" class="walk-block">
+        <div class="walk-title">
+          <h3>2. ProfileImageStorage 포트 인터페이스 &amp; 로컬 저장소 이중 방어</h3>
+          <span class="file-chip">ProfileImageStorage.java · ProfileImageStorageException.java · LocalProfileImageStorage.java</span>
+        </div>
+        <p>
+          서비스 계층은 <code>ProfileImageStorage</code> 인터페이스에만 의존하므로 추후 운영 다중화 시 S3 구현체로 교체할 때 서비스·도메인 코드를 건드리지 않아도 됩니다(<code>ADR-0010</code>).
+          <code>LocalProfileImageStorage</code>는 <code>resolveSafePath()</code>에서 정규화 경로가 <code>rootDir</code>로 시작하는지 이중 검증하고, <code>IOException</code>은 절대 경로를 포함하지 않는 <code>ProfileImageStorageException</code>으로 감싸 내부 경로 노출을 차단합니다(<code>AC93</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ LocalProfileImageStorage.java (신규) @@</span>
+          <span class="diff-line diff-add">+    private Path resolveSafePath(ProfileImageKey key) {</span>
+          <span class="diff-line diff-add">+        if (key == null) { throw new MemberDomainException(MemberErrorCode.INVALID_PROFILE_IMAGE); }</span>
+          <span class="diff-line diff-add">+        Path resolved = rootDir.resolve(key.value()).normalize();</span>
+          <span class="diff-line diff-add">+        if (!resolved.startsWith(rootDir)) {</span>
+          <span class="diff-line diff-add">+            throw new MemberDomainException(MemberErrorCode.INVALID_PROFILE_IMAGE);</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+        return resolved;</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout warn">
+          <div class="callout-title">트레이드오프: 로컬 디스크의 수평 확장 한계</div>
+          로컬 디스크 저장소는 단일 인스턴스와 로컬/테스트 환경에서 외부 인프라 없이 즉시 실행할 수 있는 장점이 있지만,
+          운영 서버를 2대 이상으로 수평 확장하면 인스턴스 간 파일이 공유되지 않습니다. 이때 <code>ProfileImageStorage</code>의 S3 구현체만 교체하고 <code>ProfileImageUrlResolver</code>를 CloudFront/S3 URL로 전환하면 됩니다.
+        </div>
+      </article>
+
+      <!-- Block 3 -->
+      <article id="walk-3" class="walk-block">
+        <div class="walk-title">
+          <h3>3. 트랜잭션 이벤트 기반 파일 정리 &amp; 회원 탈퇴 비식별화 연동</h3>
+          <span class="file-chip">Member.java · MemberService.java · ProfileImageStorageEventListener.java</span>
+        </div>
+        <p>
+          <code>MemberService.uploadProfileImage()</code>는 새 파일을 저장한 직후 <code>ProfileImageStoredEvent(newKey)</code>를 발행해 롤백 시 고아 파일이 자동 정리되도록 예약하고,
+          기존 이미지가 있었으면 <code>ProfileImageDeletedEvent(previousKey)</code>를 발행해 커밋 성공 후에만 구 파일을 지웁니다(<code>R46</code>).
+          <code>deleteProfileImage()</code>는 미등록 회원에게 멱등 <code>204</code>를 반환하며(<code>AC85</code>), <code>withdraw()</code>도 기존 키가 있으면 <code>ProfileImageDeletedEvent</code>를 발행하고 <code>Member.withdraw()</code>에서 <code>profileImageKey = null</code>로 비식별화합니다(<code>R45</code>, <code>AC89</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ MemberService.java — 업로드/교체 및 탈퇴 연동 @@</span>
+          <span class="diff-line diff-add">+    ProfileImageKey previousKey = member.getProfileImageKey();</span>
+          <span class="diff-line diff-add">+    ProfileImageKey newKey = ProfileImageKey.generate(imageType);</span>
+          <span class="diff-line diff-add">+    profileImageStorage.store(newKey, bytes);</span>
+          <span class="diff-line diff-add">+    eventPublisher.publishEvent(new ProfileImageStoredEvent(newKey));</span>
+          <span class="diff-line diff-add">+    member.changeProfileImage(newKey);</span>
+          <span class="diff-line diff-add">+    if (previousKey != null) {</span>
+          <span class="diff-line diff-add">+        eventPublisher.publishEvent(new ProfileImageDeletedEvent(previousKey));</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-hunk">@@ ProfileImageStorageEventListener.java (신규) @@</span>
+          <span class="diff-line diff-add">+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)</span>
+          <span class="diff-line diff-add">+    public void onProfileImageDeleted(ProfileImageDeletedEvent event) { deleteQuietly(event.imageKey()); }</span>
+          <span class="diff-line diff-add">+    @TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)</span>
+          <span class="diff-line diff-add">+    public void onProfileImageRollback(ProfileImageStoredEvent event) { deleteQuietly(event.imageKey()); }</span>
+        </div>
+        <div class="callout good">
+          <div class="callout-title">왜 deleteQuietly()에서 ProfileImageStorageException을 삼키고 로그만 남길까?</div>
+          <code>AFTER_COMMIT</code> 시점에는 이미 회원의 DB 변경(새 이미지 교체·삭제·탈퇴)이 정상 커밋된 상태입니다.
+          이때 디스크 정리 중 일시적 I/O 오류가 나더라도 예외를 밖으로 던지면 이미 성공한 요청이 클라이언트에게 <code>500</code> 오류로 오인될 수 있으므로,
+          키만 경고 로그에 기록하고 응답은 정상 완료시킵니다. (일반 <code>RuntimeException</code> 대신 전용 <code>ProfileImageStorageException</code>만 잡아 PMD <code>AvoidCatchingGenericException</code>도 준수)
+        </div>
+      </article>
+
+      <!-- Block 4 -->
+      <article id="walk-4" class="walk-block">
+        <div class="walk-title">
+          <h3>4. 멀티파트 업로드 · 삭제 · 불변 캐시 공개 서빙 API</h3>
+          <span class="file-chip">MemberController.java · ProfileImageController.java · SecurityConfig.java</span>
+        </div>
+        <p>
+          <code>MemberController</code>는 <code>PUT /api/v1/members/me/profile-image</code>(<code>multipart/form-data</code>, <code>file</code> 파트)와 <code>DELETE /api/v1/members/me/profile-image</code>(<code>204</code>)를 제공합니다.
+          <code>ProfileImageController</code>는 <code>GET /api/v1/profile-images/{fileName}</code>을 <code>SecurityConfig</code>의 <code>GET permitAll</code>로 열어 비로그인 방문자도 이미지를 볼 수 있게 하고, UUID 불변 키 특성상 <code>Cache-Control: max-age=31536000, public, immutable</code> 헤더를 내려줍니다(<code>AC87</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ ProfileImageController.java (신규) @@</span>
+          <span class="diff-line diff-add">+    @GetMapping("/{fileName}")</span>
+          <span class="diff-line diff-add">+    public ResponseEntity&lt;byte[]&gt; getProfileImage(@PathVariable String fileName) {</span>
+          <span class="diff-line diff-add">+        ProfileImageContent content = memberService.loadProfileImage(fileName);</span>
+          <span class="diff-line diff-add">+        return ResponseEntity.ok()</span>
+          <span class="diff-line diff-add">+                .contentType(MediaType.parseMediaType(content.imageType().getMediaType()))</span>
+          <span class="diff-line diff-add">+                .cacheControl(CacheControl.maxAge(CACHE_MAX_AGE_DAYS, TimeUnit.DAYS).cachePublic().immutable())</span>
+          <span class="diff-line diff-add">+                .body(content.bytes());</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+      </article>
+
+      <!-- Block 5 -->
+      <article id="walk-5" class="walk-block">
+        <div class="walk-title">
+          <h3>5. 게시물 응답 authorProfileImageUrl 확장 (N+1 0건) &amp; PITest 99%</h3>
+          <span class="file-chip">PostService.java · PostResponse.java · PostSummaryResponse.java · MemberProfileImageFlowE2ETest.java</span>
+        </div>
+        <p>
+          <code>PostService</code> 내부에 <code>AuthorSummary(String nickname, String profileImageUrl)</code> 비공개 레코드를 추가해 작성·단건·공개 목록·내 목록·수정 전 경로에서 <code>ProfileImageUrlResolver.toUrl(member.getProfileImageKey())</code>로 일관 해석합니다.
+          공개 목록에서는 기존 <code>MemberRepository.findAllById(authorIds)</code> 결과에서 닉네임과 프로필 키를 한 번에 추출하므로 추가 DB 쿼리가 0건입니다(<code>AC92</code>).
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ PostService.java — 기존 배치 조회에서 닉네임 + 프로필 이미지 URL 동시 해석 @@</span>
+          <span class="diff-line diff-del">-        Map&lt;Long, String&gt; nicknamesByAuthorId = memberRepository.findAllById(authorIds).stream()...</span>
+          <span class="diff-line diff-add">+        Map&lt;Long, AuthorSummary&gt; authorsById =</span>
+          <span class="diff-line diff-add">+                memberRepository.findAllById(authorIds).stream()</span>
+          <span class="diff-line diff-add">+                        .collect(Collectors.toMap(Member::getId, AuthorSummary::from));</span>
+          <span class="diff-line diff-add">+    private record AuthorSummary(String nickname, String profileImageUrl) {</span>
+          <span class="diff-line diff-add">+        private static final AuthorSummary WITHDRAWN = new AuthorSummary(WITHDRAWN_AUTHOR_NICKNAME, null);</span>
+          <span class="diff-line diff-add">+        private static AuthorSummary from(Member member) {</span>
+          <span class="diff-line diff-add">+            if (member.isWithdrawn()) { return WITHDRAWN; }</span>
+          <span class="diff-line diff-add">+            return new AuthorSummary(member.getNickname().value(), ProfileImageUrlResolver.toUrl(member.getProfileImageKey()));</span>
+          <span class="diff-line diff-add">+        }</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout good">
+          <div class="callout-title">품질 하네스 최종 결과</div>
+          <ul>
+            <li><strong>정적 분석</strong>: Spotless 통과, Checkstyle 경고 0건, PMD 위반 0건, SpotBugs 결함 0건, ArchUnit 5종 통과</li>
+            <li><strong>테스트</strong>: 53개 테스트 클래스 전원 통과 (<code>MemberProfileImageFlowE2ETest</code> 포함)</li>
+            <li><strong>PITest 변이 테스트</strong>: 1차 실행에서 발견된 매직 바이트 최소 길이 경계 변이 2건까지 보강하여 <strong>312건 중 309건 탐지(99%, 미커버 0건, 비즈니스 로직 100%)</strong></li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- 섹션 4: 회상 퀴즈 5문제 (PR 게이트) -->
+    <section id="quiz">
+      <div class="section-header">
+        <span class="step-tag">SECTION 4</span>
+        <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+      </div>
+
+      <div class="card">
+        <p>
+          아래 5문제를 풀고 채점하세요. <strong>5문제 중 4문제 이상(80% 이상)</strong> 정답이면 <strong>PASS (PR 승인 준비 완료)</strong>,
+          3문제 이하면 <strong>HOLD (복습 필요)</strong> 판정과 함께 틀린 문제의 복습 링크가 표시됩니다.
+        </p>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-primary" id="grade-all-btn">전체 채점 및 PR 게이트 판정</button>
+          <button type="button" class="btn btn-secondary" id="reset-quiz-btn">퀴즈 초기화</button>
+        </div>
+      </div>
+
+      <!-- Q1 -->
+      <div class="quiz-card" data-qid="1" data-answer="B" data-ref="#walk-1" data-ref-label="해설 1: 매직 바이트 시그니처 검증과 UUID 파일 키">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q1 / 5</span>
+          <span class="quiz-aspect">관점 1 · 변경 목적 및 맥락 이해</span>
+        </div>
+        <p class="quiz-q">
+          프로필 이미지 업로드 시 클라이언트가 보낸 확장자와 <code>Content-Type</code>만 믿지 않고 <strong>실제 매직 바이트 검증 + 서버 생성 UUID 파일 키(<code>ProfileImageKey</code>)</strong>를 함께 강제한 핵심 이유는 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q1" value="A" /> <span>A. 브라우저가 원본 파일명이 한글이면 이미지를 전혀 렌더링하지 못하기 때문이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="B" /> <span>B. 악성 스크립트를 이미지로 위조한 업로드를 차단하고, <code>../</code> 같은 경로 탐색 공격과 파일명 충돌을 원천 봉쇄하며, 불변 UUID URL로 안전한 장기 캐시를 가능하게 하기 위해서이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="C" /> <span>C. H2 데이터베이스가 <code>String</code> 컬럼에 공백 문자를 저장할 수 없기 때문이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="D" /> <span>D. Spring Security가 <code>multipart/form-data</code> 요청의 확장자를 자동으로 삭제하기 때문이다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="quiz-card" data-qid="2" data-answer="C" data-ref="#walk-3" data-ref-label="해설 3 &amp; 직관: @TransactionalEventListener 파일 정리">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q2 / 5</span>
+          <span class="quiz-aspect">관점 2 · 핵심 로직 및 데이터 흐름 추적</span>
+        </div>
+        <p class="quiz-q">
+          기존 사진 <code>A.png</code>를 새 사진 <code>B.jpg</code>로 교체하는 도중 <code>B.jpg</code>를 디스크에 쓴 뒤 <strong>DB 트랜잭션이 롤백</strong>되었을 때,
+          <code>ProfileImageStorageEventListener</code>는 어떻게 동작합니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q2" value="A" /> <span>A. <code>AFTER_COMMIT</code>과 <code>AFTER_ROLLBACK</code>이 모두 실행되어 <code>A.png</code>와 <code>B.jpg</code>가 전부 삭제된다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="B" /> <span>B. 어느 리스너도 실행되지 않아 <code>B.jpg</code>가 고아 파일로 남는다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="C" /> <span>C. <code>AFTER_COMMIT</code>(<code>A.png</code> 삭제)은 실행되지 않아 기존 사진이 보존되고, <code>AFTER_ROLLBACK</code>(<code>B.jpg</code> 삭제)만 실행되어 고아 파일을 정리한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="D" /> <span>D. DB 트랜잭션이 디스크 파일 쓰기를 자동으로 되돌려 주므로 리스너는 아무 일도 하지 않는다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="quiz-card" data-qid="3" data-answer="A" data-ref="#walk-1" data-ref-label="해설 1 &amp; 해설 3: 413 제한 · 멱등 삭제 · 탈퇴 회원 게시물">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q3 / 5</span>
+          <span class="quiz-aspect">관점 3 · 엣지 케이스 및 예외 처리 동작</span>
+        </div>
+        <p class="quiz-q">
+          (1) 5MB를 초과한 파일 업로드, (2) 프로필 이미지가 없는 활성 회원의 <code>DELETE /api/v1/members/me/profile-image</code>,
+          (3) 프로필 이미지를 등록했다가 탈퇴한 회원이 작성했던 공개 게시물 조회 시의 시스템 응답으로 옳은 조합은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q3" value="A" /> <span>A. (1) <code>413 Content Too Large</code> / (2) 멱등 <code>204 No Content</code> / (3) <code>200 OK</code>(<code>authorNickname="탈퇴한 회원"</code>, <code>authorProfileImageUrl=null</code>, 기존 이미지 URL은 <code>404</code>)</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="B" /> <span>B. (1) <code>500 Internal Server Error</code> / (2) <code>404 Not Found</code> / (3) 게시물도 함께 삭제되어 <code>404</code></span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="C" /> <span>C. (1) <code>400 Bad Request</code> / (2) <code>409 Conflict</code> / (3) 기존 이미지 URL이 그대로 노출됨</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="D" /> <span>D. (1) <code>413</code> / (2) <code>400 Bad Request</code> / (3) <code>authorProfileImageUrl</code>에 기본 문자열 <code>"deleted"</code> 반환</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="quiz-card" data-qid="4" data-answer="D" data-ref="#walk-2" data-ref-label="해설 2: ProfileImageStorage 추상화와 DB 키 분리">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q4 / 5</span>
+          <span class="quiz-aspect">관점 4 · 설계 선택 근거 및 대안과의 트레이드오프</span>
+        </div>
+        <p class="quiz-q">
+          이미지 바이너리를 DB <code>BLOB</code>에 넣지 않고 <code>ProfileImageStorage</code> 인터페이스 + 로컬 디스크(<code>LocalProfileImageStorage</code>)로 분리하며,
+          운영 수평 확장 시 고려해야 할 트레이드오프로 옳은 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q4" value="A" /> <span>A. MySQL이 <code>BLOB</code> 컬럼을 지원하지 않아 로컬 디스크를 썼으며, 서버를 여러 대로 늘려도 로컬 디스크는 자동 동기화된다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="B" /> <span>B. 로컬 디스크에 저장하면 향후 S3로 전환할 때 <code>MemberService</code>와 <code>PostService</code>를 전면 재작성해야 한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="C" /> <span>C. <code>LocalProfileImageStorage</code>는 보안 예외 메시지에 서버의 절대 디스크 경로를 포함해 디버깅을 돕는다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="D" /> <span>D. <code>members</code> 테이블의 버퍼 풀·백업 팽창과 게시물 배치 조회 저하를 막고, <code>ProfileImageStorage</code> 추상화 덕분에 운영 다중 인스턴스 확장 시 서비스 코드 변경 없이 S3 구현체로 교체할 수 있다(단, 로컬 디스크 자체는 인스턴스 간 공유되지 않음).</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="quiz-card" data-qid="5" data-answer="B" data-ref="#walk-5" data-ref-label="해설 5 &amp; 해설 3: 게시물 배치 조회 N+1 방지와 후처리 예외 격리">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q5 / 5</span>
+          <span class="quiz-aspect">관점 5 · 회귀 위험 및 변경 파급 범위</span>
+        </div>
+        <p class="quiz-q">
+          (1) <code>PostService.findPublicPosts()</code>에 <code>authorProfileImageUrl</code>을 추가했음에도 DB 쿼리 수가 늘어나지 않은(N+1 0건) 이유와
+          (2) <code>ProfileImageStorageEventListener.deleteQuietly()</code>가 <code>ProfileImageStorageException</code>을 잡아 로그만 남기는 이유는 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q5" value="A" /> <span>A. (1) <code>posts</code> 테이블에 <code>author_profile_image_url</code>을 중복 저장했기 때문 / (2) 파일 삭제 실패 시 DB 커밋을 강제로 롤백하기 위해서</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="B" /> <span>B. (1) <code>profile_image_key</code>가 <code>members</code> 테이블 컬럼에 있어 기존 <code>findAllById()</code> 단 1회 <code>IN</code> 조회로 닉네임과 함께 로드되기 때문 / (2) 이미 DB 커밋이 완료된 뒤 디스크 정리 I/O 실패로 정상 응답이 <code>500</code> 오류로 번지는 것을 막기 위해서</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="C" /> <span>C. (1) <code>@ManyToOne(EAGER)</code> 조인으로 변경했기 때문 / (2) PMD가 <code>try-catch</code> 없이 메서드를 작성하는 것을 금지하기 때문</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="D" /> <span>D. (1) 공개 목록에서는 항상 <code>authorProfileImageUrl</code>을 <code>null</code>로 고정했기 때문 / (2) 로컬 저장소가 파일 삭제를 지원하지 않기 때문</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <div id="gate-banner" class="gate-banner" role="status" aria-live="polite"></div>
+    </section>
+
+    <footer>
+      blog-system · Explain Diff 학습 문서 (오프라인 단일 HTML · 2026-12-14)
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const EXPLANATIONS = {
+        1: "실제 바이트 시그니처(매직 바이트)로 위조 파일을 차단하고, 원본 파일명 대신 서버 생성 UUID v4 키(ProfileImageKey)만 사용해 경로 탐색(../)과 파일명 충돌을 막으며, 불변 URL 덕분에 max-age=31536000 immutable 캐시를 안전하게 적용할 수 있습니다.",
+        2: "DB 트랜잭션이 롤백되면 AFTER_COMMIT 리스너(A.png 삭제)는 실행되지 않아 기존 프로필 사진이 그대로 보존되고, AFTER_ROLLBACK 리스너(B.jpg 삭제)만 실행되어 방금 디스크에 쓴 신규 고아 파일을 자동 정리합니다.",
+        3: "5MB 초과 업로드는 413 Content Too Large로 거절되고, 미등록 회원의 프로필 이미지 삭제는 멱등하게 204 No Content를 반환합니다. 탈퇴 회원의 기존 이미지는 커밋 후 삭제되어 404가 되며, 해당 회원이 쓴 공개 게시물은 authorNickname='탈퇴한 회원', authorProfileImageUrl=null로 정상 조회됩니다.",
+        4: "대용량 바이너리를 members 테이블 BLOB에 넣으면 DB 버퍼 풀·백업과 배치 조회 성능이 악화됩니다. ProfileImageStorage 인터페이스로 분리하면 운영 수평 확장(다중 인스턴스) 시 서비스 코드 변경 없이 로컬 구현체만 S3 구현체로 교체할 수 있습니다.",
+        5: "profile_image_key는 members 테이블의 컬럼이므로 PostService의 기존 findAllById(authorIds) 1회 IN 쿼리가 닉네임과 함께 가져와 추가 SQL이 0건입니다. 또한 AFTER_COMMIT은 이미 DB 커밋이 끝난 시점이므로, 디스크 삭제 중 ProfileImageStorageException이 나더라도 응답 실패(500)로 번지지 않게 경고 로그만 남깁니다."
+      };
+
+      const cards = Array.from(document.querySelectorAll(".quiz-card"));
+      const quizPill = document.getElementById("quiz-pill");
+      const gateBanner = document.getElementById("gate-banner");
+      const progressBar = document.getElementById("progress-bar");
+      const graded = {};
+
+      function updateScrollProgress() {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - doc.clientHeight;
+        const pct = max > 0 ? Math.min(100, Math.round((window.scrollY / max) * 100)) : 0;
+        progressBar.style.width = pct + "%";
+      }
+
+      window.addEventListener("scroll", updateScrollProgress, { passive: true });
+      updateScrollProgress();
+
+      function updateQuizPill() {
+        const total = cards.length;
+        const done = Object.keys(graded).length;
+        const correct = Object.values(graded).filter(Boolean).length;
+        if (done === 0) {
+          quizPill.textContent = "퀴즈 0/" + total + " 완료";
+        } else {
+          quizPill.textContent = "퀴즈 " + done + "/" + total + " (정답 " + correct + ")";
+        }
+      }
+
+      function gradeCard(card) {
+        const qid = card.dataset.qid;
+        const answer = card.dataset.answer;
+        const ref = card.dataset.ref;
+        const refLabel = card.dataset.refLabel;
+        const selectedInput = card.querySelector('input[type="radio"]:checked');
+        const feedback = card.querySelector(".feedback");
+        const labels = Array.from(card.querySelectorAll(".opt-label"));
+
+        labels.forEach(function (l) {
+          l.classList.remove("correct-choice", "wrong-choice");
+        });
+
+        if (!selectedInput) {
+          feedback.className = "feedback show ng";
+          feedback.innerHTML = "<strong>선택 필요:</strong> 보기를 먼저 선택한 뒤 채점하세요.";
+          return null;
+        }
+
+        const chosen = selectedInput.value;
+        const isCorrect = chosen === answer;
+        graded[qid] = isCorrect;
+
+        labels.forEach(function (l) {
+          const inp = l.querySelector("input");
+          if (inp.value === answer) {
+            l.classList.add("correct-choice");
+          } else if (inp.value === chosen && !isCorrect) {
+            l.classList.add("wrong-choice");
+          }
+        });
+
+        feedback.className = "feedback show " + (isCorrect ? "ok" : "ng");
+        feedback.innerHTML =
+          "<strong>" + (isCorrect ? "정답입니다! (" + answer + ")" : "오답입니다. 정답은 " + answer + "입니다.") + "</strong><br />" +
+          EXPLANATIONS[qid] +
+          '<br /><a href="' + ref + '">→ 관련 해설로 이동 (' + refLabel + ")</a>";
+
+        updateQuizPill();
+        return isCorrect;
+      }
+
+      function renderGateBanner() {
+        const total = cards.length;
+        const answeredCount = Object.keys(graded).length;
+        if (answeredCount < total) {
+          return;
+        }
+        const wrongCards = cards.filter(function (c) { return graded[c.dataset.qid] === false; });
+        const score = total - wrongCards.length;
+        const pct = Math.round((score / total) * 100);
+
+        if (score >= 4) {
+          gateBanner.className = "gate-banner show pass";
+          gateBanner.innerHTML =
+            "<h3>PR 게이트 판정: PASS (PR 승인 준비 완료) — " + score + " / " + total + " (" + pct + "%)</h3>" +
+            "<p>프로필 이미지의 매직 바이트 검증, UUID 키, 로컬 저장소 추상화, AFTER_COMMIT/AFTER_ROLLBACK 파일 정리, 게시물 배치 조회 연동을 충분히 이해했습니다. 커밋 및 PR을 진행해도 좋습니다.</p>";
+        } else {
+          const items = wrongCards.map(function (c) {
+            return '<li><strong>Q' + c.dataset.qid + '</strong> — <a href="' + c.dataset.ref + '">' + c.dataset.refLabel + " 복습하기</a></li>";
+          }).join("");
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML =
+            "<h3>PR 게이트 판정: HOLD (복습 필요) — " + score + " / " + total + " (" + pct + "%)</h3>" +
+            "<p>PR 승인 기준(5문제 중 4문제 이상, 80%)에 도달하지 못했습니다. 아래 해설 섹션을 다시 읽고 재도전하세요.</p>" +
+            "<ul>" + items + "</ul>";
+        }
+      }
+
+      cards.forEach(function (card) {
+        const btn = card.querySelector(".check-one-btn");
+        btn.addEventListener("click", function () {
+          gradeCard(card);
+          renderGateBanner();
+        });
+      });
+
+      document.getElementById("grade-all-btn").addEventListener("click", function () {
+        let allSelected = true;
+        cards.forEach(function (card) {
+          const res = gradeCard(card);
+          if (res === null) {
+            allSelected = false;
+          }
+        });
+        if (allSelected) {
+          renderGateBanner();
+          gateBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } else {
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML =
+            "<h3>미응답 문제가 있습니다</h3>" +
+            "<p>5문제 모두 보기를 선택한 뒤 다시 전체 채점을 눌러 PR 게이트 판정을 확인하세요.</p>";
+        }
+      });
+
+      document.getElementById("reset-quiz-btn").addEventListener("click", function () {
+        Object.keys(graded).forEach(function (k) { delete graded[k]; });
+        cards.forEach(function (card) {
+          card.querySelectorAll('input[type="radio"]').forEach(function (r) { r.checked = false; });
+          card.querySelectorAll(".opt-label").forEach(function (l) { l.classList.remove("correct-choice", "wrong-choice"); });
+          const fb = card.querySelector(".feedback");
+          fb.className = "feedback";
+          fb.innerHTML = "";
+        });
+        gateBanner.className = "gate-banner";
+        gateBanner.innerHTML = "";
+        updateQuizPill();
+      });
+    })();
+  </script>
+</body>
+</html>
