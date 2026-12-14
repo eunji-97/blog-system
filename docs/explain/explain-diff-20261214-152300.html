@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explain Diff — 블로그 댓글·1뎁스 대댓글 및 공통 페이징 리팩터링</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121933;
+      --surface-2: #182244;
+      --border: #26335e;
+      --text: #e6ecff;
+      --muted: #9aa8d0;
+      --accent: #60a5fa;
+      --accent-2: #a78bfa;
+      --good: #34d399;
+      --good-bg: rgba(52, 211, 153, 0.12);
+      --bad: #f87171;
+      --bad-bg: rgba(248, 113, 113, 0.12);
+      --warn: #fbbf24;
+      --warn-bg: rgba(251, 191, 36, 0.12);
+      --diff-add-bg: rgba(34, 197, 94, 0.16);
+      --diff-add-text: #86efac;
+      --diff-del-bg: rgba(239, 68, 68, 0.16);
+      --diff-del-text: #fca5a5;
+      --radius: 14px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: radial-gradient(circle at top right, #18244a 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.68;
+    }
+
+    /* Sticky Top Nav */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      backdrop-filter: blur(12px);
+      background: rgba(11, 16, 32, 0.88);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 0.96rem;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      display: inline-block;
+    }
+    .nav-links {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.86rem;
+      font-weight: 600;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover, .nav-links a.active {
+      color: var(--text);
+      background: var(--surface-2);
+      border-color: var(--border);
+    }
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--muted);
+      min-width: 140px;
+    }
+    .progress-bar {
+      flex: 1;
+      height: 6px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--good));
+      transition: width 0.2s ease;
+    }
+
+    main {
+      max-width: 1060px;
+      margin: 0 auto;
+      padding: 32px 20px 80px;
+    }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, rgba(96, 165, 250, 0.13), rgba(167, 139, 250, 0.10));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: rgba(96, 165, 250, 0.14);
+      border: 1px solid rgba(96, 165, 250, 0.3);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: 1.75rem;
+      line-height: 1.3;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.98rem;
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 12px;
+      margin-top: 20px;
+    }
+    .stat-card {
+      background: rgba(18, 25, 51, 0.85);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .stat-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .stat-value {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+    }
+    .stat-value.good { color: var(--good); }
+    .stat-value.accent { color: var(--accent); }
+
+    /* Sections */
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 26px;
+      margin-bottom: 24px;
+      scroll-margin-top: 76px;
+    }
+    .section-kicker {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent-2);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    h2 {
+      margin: 0 0 14px;
+      font-size: 1.38rem;
+      letter-spacing: -0.015em;
+    }
+    h3 {
+      margin: 22px 0 10px;
+      font-size: 1.08rem;
+      color: #dbeafe;
+    }
+    p { margin: 0 0 12px; }
+    ul { margin: 0 0 14px; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      background: rgba(96, 165, 250, 0.12);
+      color: #bfdbfe;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-2);
+      color: #cbd5e1;
+      font-weight: 700;
+      font-size: 0.82rem;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-left: 4px;
+    }
+    .badge.good { background: var(--good-bg); color: var(--good); }
+    .badge.bad { background: var(--bad-bg); color: var(--bad); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn); }
+    .badge.info { background: rgba(96, 165, 250, 0.16); color: var(--accent); }
+
+    /* Diagrams */
+    .diagram-box {
+      background: #0d142b;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin: 16px 0;
+      overflow-x: auto;
+    }
+    .diagram-caption {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 10px;
+      text-align: center;
+    }
+
+    /* Diff Blocks */
+    .walk-card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+      margin: 18px 0;
+      scroll-margin-top: 84px;
+    }
+    .walk-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .walk-title {
+      font-size: 1.04rem;
+      font-weight: 800;
+      margin: 0;
+    }
+    .diff-block {
+      background: #0a0f21;
+      border: 1px solid #22305a;
+      border-radius: 10px;
+      padding: 12px 0;
+      margin: 12px 0;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+    }
+    .diff-file {
+      padding: 2px 14px 8px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      border-bottom: 1px solid #1b274b;
+      margin-bottom: 6px;
+    }
+    .diff-line {
+      display: block;
+      padding: 1px 14px;
+      white-space: pre;
+    }
+    .diff-add {
+      background: var(--diff-add-bg);
+      color: var(--diff-add-text);
+    }
+    .diff-del {
+      background: var(--diff-del-bg);
+      color: var(--diff-del-text);
+    }
+    .diff-ctx { color: #cbd5e1; }
+
+    /* Callouts */
+    .callout {
+      border-radius: 10px;
+      padding: 13px 16px;
+      margin: 12px 0 4px;
+      font-size: 0.9rem;
+      border-left: 4px solid var(--accent);
+      background: rgba(96, 165, 250, 0.08);
+    }
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-bg);
+    }
+    .callout.good {
+      border-left-color: var(--good);
+      background: var(--good-bg);
+    }
+    .callout strong { color: var(--text); }
+
+    /* Quiz */
+    .quiz-item {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .quiz-meta {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--accent);
+      margin-bottom: 6px;
+    }
+    .quiz-q {
+      font-weight: 700;
+      font-size: 0.98rem;
+      margin-bottom: 12px;
+    }
+    .options {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .option-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: rgba(11, 16, 32, 0.55);
+      cursor: pointer;
+      transition: all 0.15s ease;
+      font-size: 0.92rem;
+    }
+    .option-label:hover {
+      border-color: var(--accent);
+      background: rgba(96, 165, 250, 0.08);
+    }
+    .option-label input {
+      margin-top: 4px;
+      accent-color: var(--accent);
+    }
+    .quiz-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      flex-wrap: wrap;
+    }
+    button {
+      font-family: var(--sans);
+      font-weight: 700;
+      font-size: 0.88rem;
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #3b82f6, #6366f1);
+      color: #fff;
+      border-color: transparent;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+    }
+    .btn-secondary:hover { background: #1e2a54; }
+    .feedback {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      font-size: 0.9rem;
+    }
+    .feedback.show { display: block; }
+    .feedback.correct {
+      background: var(--good-bg);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: #d1fae5;
+    }
+    .feedback.incorrect {
+      background: var(--bad-bg);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      color: #fee2e2;
+    }
+    .feedback a {
+      color: var(--accent);
+      font-weight: 700;
+      text-decoration: underline;
+    }
+
+    /* PR Gate Banner */
+    .gate-banner {
+      display: none;
+      margin-top: 22px;
+      border-radius: 14px;
+      padding: 20px 22px;
+      border: 2px solid var(--border);
+    }
+    .gate-banner.show { display: block; }
+    .gate-banner.pass {
+      background: var(--good-bg);
+      border-color: var(--good);
+    }
+    .gate-banner.hold {
+      background: var(--bad-bg);
+      border-color: var(--bad);
+    }
+    .gate-title {
+      font-size: 1.18rem;
+      font-weight: 800;
+      margin-bottom: 6px;
+    }
+    .gate-banner.pass .gate-title { color: var(--good); }
+    .gate-banner.hold .gate-title { color: var(--bad); }
+    .gate-review-list {
+      margin: 10px 0 0;
+      padding-left: 18px;
+    }
+    .gate-review-list a {
+      color: #fde68a;
+      font-weight: 700;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Explain Diff · blog-system 댓글 &amp; 공통 페이징</span>
+      </div>
+      <nav class="nav-links" aria-label="문서 목차">
+        <a href="#context">1. 맥락</a>
+        <a href="#intuition">2. 직관</a>
+        <a href="#walkthrough">3. 해설</a>
+        <a href="#quiz">4. PR 게이트 퀴즈</a>
+      </nav>
+      <div class="progress-wrap" aria-label="학습 진행률">
+        <span id="progressText">퀴즈 0/5</span>
+        <div class="progress-bar"><div id="progressFill" class="progress-fill"></div></div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <span class="hero-tag">Commit Pending · HEAD (a976fbf) → Working Tree</span>
+      <h1>게시물 댓글·1뎁스 대댓글, 연쇄 소프트 삭제, 그리고 공통 제네릭 페이징</h1>
+      <p>
+        이 문서는 <code>com.blog.comment</code> 독립 기능 슬라이스 구현(작성·1뎁스 대댓글·조회·수정·부모/게시물 연쇄 삭제)과
+        <code>com.blog.common</code> 제네릭 페이징(<code>PageResult&lt;T&gt;</code> / <code>PageResponse&lt;T&gt;</code>) 통합 리팩터링의 핵심 변경을
+        <strong>맥락 → 직관 → 해설 → PR 게이트 퀴즈</strong> 순서로 정리합니다.
+      </p>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">변경 파일 수</div>
+          <div class="stat-value accent">46개 (신규 31 · 수정 13 · 삭제 2)</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">추가 / 삭제 줄 수</div>
+          <div class="stat-value good">+3,326 / -122</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">정적 분석 &amp; 테스트</div>
+          <div class="stat-value good">62개 테스트 · 경고 0건</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">PITest 변이 탐지율</div>
+          <div class="stat-value good">397/400 (비즈니스 100%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: CONTEXT -->
+    <section id="context">
+      <div class="section-kicker">Section 01 · Context</div>
+      <h2>1. 맥락 — 왜 이 변경이 필요한가?</h2>
+      <p>
+        기존 <code>blog-system</code>은 회원 인증(JWT + Refresh Token 회전), 프로필 이미지 업로드/조회, 블로그 게시물 CRUD까지 구현되어 있었지만,
+        독자가 게시물에 의견을 남기고 대화를 이어갈 <strong>댓글과 대댓글 기능</strong>이 없었습니다.
+        또한 댓글 목록 페이징을 추가하는 과정에서 게시물(<code>PostPageResult</code>/<code>PostPageResponse</code>)과 댓글(<code>CommentPageResult</code>/<code>CommentPageResponse</code>) 사이에
+        동일한 페이징 메타데이터 5개(<code>page</code>, <code>size</code>, <code>totalElements</code>, <code>totalPages</code>, <code>hasNext</code>) 중복이 발생했습니다.
+      </p>
+
+      <h3>연결된 도메인 규칙·인수 조건·의사결정</h3>
+      <ul>
+        <li><strong>도메인 규칙</strong> (<code>docs/domain/07-comment.md</code>): <code>R48</code>(본문 1~1,000자 트리밍) · <code>R49</code>(활성·비공개 게시물 접근 통제) · <code>R50</code>(1뎁스 대댓글 제한 및 동일 게시물 소속 검증) · <code>R51</code>(작성자 본인 수정) · <code>R52</code>(소프트 삭제 및 부모 삭제 시 하위 대댓글 일괄 삭제) · <code>R53</code>(게시물 삭제 시 소속 댓글 일괄 삭제) · <code>R54</code>(부모 기준 페이징·등록순·N+1 방지) · <code>R55</code>(작성자 닉네임·프로필 이미지 URL 및 탈퇴 회원 마스킹)</li>
+        <li><strong>인수 조건</strong> (<code>docs/spec/07-comment.md</code>, <code>docs/spec/05-post.md</code>): <code>AC94</code>–<code>AC108</code> 신규 충족, <code>AC69</code> 목록 응답 키를 공통 <code>items</code>로 통일</li>
+        <li><strong>아키텍처 결정</strong> (<code>docs/adr/0011-comment-slice-single-table-depth1-soft-delete-and-batch-read.md</code>, <code>ADR-0003</code>, <code>ADR-0004</code>, <code>ADR-0009</code>): 독립 슬라이스 <code>com.blog.comment</code>, 단일 테이블 <code>parent_id</code>, <code>PostDeletedEvent</code> 단방향 연동, 3단계 배치 조회</li>
+      </ul>
+
+      <h3>변경 파일 요약 (총 46개 파일, +3,326 / -122)</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>영역</th>
+              <th>주요 파일</th>
+              <th>변경 요약</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>댓글 도메인</strong></td>
+              <td><code>Comment</code>, <code>CommentContent</code>, <code>CommentStatus</code>, <code>CommentErrorCode</code>, <code>CommentDomainException</code> <span class="badge good">신규 5</span></td>
+              <td>단일 테이블 <code>comments</code>(복합 인덱스 2종), 1뎁스 불변식, 본문 1~1,000자 값 객체, 소프트 삭제</td>
+            </tr>
+            <tr>
+              <td><strong>댓글 앱·인프라·웹</strong></td>
+              <td><code>CommentService</code>, <code>CommentPostEventListener</code>, <code>CommentResult</code>, <code>CommentThreadResult</code>, <code>CommentRepository</code>, <code>CommentController</code>, Request/Response 4종 <span class="badge good">신규 10</span></td>
+              <td>작성·조회(3쿼리 배치)·수정·삭제(부모→대댓글 벌크 소프트 삭제), 게시물 삭제 이벤트 구독, API 4종</td>
+            </tr>
+            <tr>
+              <td><strong>공통 페이징 &amp; 보안·게시물</strong></td>
+              <td><code>PageResult&lt;T&gt;</code>, <code>PageResponse&lt;T&gt;</code>, <code>PostDeletedEvent</code> <span class="badge good">신규 3</span> · <code>PostService</code>, <code>PostController</code>, <code>SecurityConfig</code> <span class="badge info">수정 3</span> · <code>PostPageResult</code>, <code>PostPageResponse</code> <span class="badge bad">삭제 2</span></td>
+              <td>중복 페이지 모델 제거 및 <code>items</code> 스키마 통일, <code>PostService.delete()</code> 이벤트 발행, <code>GET /api/v1/posts/*/comments</code> 공개 허용</td>
+            </tr>
+            <tr>
+              <td><strong>자동화 테스트</strong></td>
+              <td><code>CommentContentTest</code>, <code>CommentTest</code>, <code>CommentRepositoryTest</code>, <code>CommentPostEventListenerTest</code>, <code>CommentServiceTest</code>, <code>CommentMutationServiceTest</code>, <code>CommentCreateAndReadApiTest</code>, <code>CommentMutationApiTest</code>, <code>CommentFlowE2ETest</code> <span class="badge good">신규 9</span> · 기존 테스트 <span class="badge info">수정 8</span></td>
+              <td>단위·JPA·API·보안 필터·E2E 검증, 기존 게시물 테스트 <code>$.posts</code> → <code>$.items</code> 전환</td>
+            </tr>
+            <tr>
+              <td><strong>설계·일지 문서</strong></td>
+              <td><code>docs/domain/07-comment.md</code>, <code>docs/spec/07-comment.md</code>, <code>docs/adr/0011-*.md</code>, <code>docs/plan/07-comment.md</code> <span class="badge good">신규 4</span> · <code>docs/spec/05-post.md</code>, <code>docs/journal/2026-12-14.md</code> <span class="badge info">수정 2</span></td>
+              <td>RFC 2119 + ASD-STE100 설계 문서 4종, 스키마 갱신, Step 47–52 작업 일지 기록</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- SECTION 2: INTUITION -->
+    <section id="intuition">
+      <div class="section-kicker">Section 02 · Intuition</div>
+      <h2>2. 직관 — 큰 그림으로 보는 구조와 데이터 흐름</h2>
+      <p>
+        세부 코드를 읽기 전에, 이번 변경이 해결한 <strong>3가지 핵심 설계 아이디어</strong>를 먼저 잡습니다.
+      </p>
+      <ul>
+        <li><strong>아이디어 1 (순환 없는 슬라이스 분리)</strong>: 댓글은 <code>post</code>를 알아야 하지만 <code>post</code>는 댓글을 몰라야 합니다. 게시물이 삭제될 때 <code>PostService</code>가 <code>PostDeletedEvent</code>만 던지고 <code>comment</code> 슬라이스가 받아 처리하면 의존 화살표가 <code>comment → post</code> 한 방향으로 유지됩니다.</li>
+        <li><strong>아이디어 2 (단일 테이블 + <code>parentId == null</code>로 1뎁스 고정)</strong>: 부모 댓글은 <code>parentId = null</code>, 대댓글은 <code>parentId = 부모ID</code>를 가집니다. 덕분에 별도 <code>replies</code> 테이블 없이도 수정/삭제 API를 하나로 통일하고, 대댓글에 또 대댓글을 달려는 요청은 <code>parent.isReply()</code> 검사 한 줄로 차단합니다.</li>
+        <li><strong>아이디어 3 (페이지당 고정 3쿼리 배치 조회 + 1쿼리 벌크 연쇄 삭제)</strong>: 부모 댓글 20개와 대댓글 50개를 읽을 때 루프 안에서 DB를 부르지 않고 <code>부모 페이지(1) → 대댓글 IN(2) → 작성자 회원 IN(3)</code>으로 끝냅니다. 삭제할 때도 대댓글을 하나씩 로딩하지 않고 <code>UPDATE ... WHERE parent_id = ?</code> 1번으로 일괄 소프트 삭제합니다.</li>
+      </ul>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 260" width="100%" height="auto" role="img" aria-label="슬라이스 의존성 및 공통 페이징 Before/After 다이어그램">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#60a5fa" />
+            </marker>
+            <marker id="arrow-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M 0 0 L 10 5 L 0 10 z" fill="#34d399" />
+            </marker>
+          </defs>
+
+          <!-- Before Box -->
+          <rect x="14" y="16" width="320" height="228" rx="12" fill="#131c38" stroke="#334155" stroke-width="1.5" />
+          <text x="32" y="42" fill="#94a3b8" font-size="13" font-weight="700">BEFORE (기존 구조)</text>
+          <rect x="38" y="64" width="118" height="46" rx="8" fill="#1e293b" stroke="#64748b" />
+          <text x="97" y="84" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">post</text>
+          <text x="97" y="100" text-anchor="middle" fill="#fca5a5" font-size="10">PostPageResult/Resp</text>
+
+          <rect x="192" y="64" width="118" height="46" rx="8" fill="#1e293b" stroke="#64748b" />
+          <text x="251" y="91" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">auth</text>
+
+          <rect x="115" y="138" width="118" height="38" rx="8" fill="#1e293b" stroke="#64748b" />
+          <text x="174" y="161" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">member</text>
+
+          <rect x="115" y="194" width="118" height="36" rx="8" fill="#1e293b" stroke="#64748b" />
+          <text x="174" y="216" text-anchor="middle" fill="#94a3b8" font-size="11" font-weight="700">common (페이징 없음)</text>
+
+          <line x1="97" y1="110" x2="150" y2="136" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="251" y1="110" x2="198" y2="136" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="174" y1="176" x2="174" y2="192" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#arrow)" />
+
+          <!-- Divider Arrow -->
+          <text x="364" y="135" fill="#60a5fa" font-size="24" font-weight="800">→</text>
+
+          <!-- After Box -->
+          <rect x="406" y="16" width="500" height="228" rx="12" fill="#111d3a" stroke="#3b82f6" stroke-width="1.5" />
+          <text x="424" y="42" fill="#93c5fd" font-size="13" font-weight="700">AFTER (단방향 DAG + PostDeletedEvent + 공통 PageResult/Response)</text>
+
+          <rect x="430" y="64" width="160" height="54" rx="8" fill="#163047" stroke="#34d399" stroke-width="1.6" />
+          <text x="510" y="86" text-anchor="middle" fill="#86efac" font-size="12" font-weight="800">comment (신규)</text>
+          <text x="510" y="104" text-anchor="middle" fill="#d1fae5" font-size="10">Comment · CommentPostEventListener</text>
+
+          <rect x="646" y="64" width="136" height="54" rx="8" fill="#1e293b" stroke="#60a5fa" />
+          <text x="714" y="86" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">post</text>
+          <text x="714" y="104" text-anchor="middle" fill="#93c5fd" font-size="10">PostDeletedEvent 발행</text>
+
+          <rect x="802" y="64" width="84" height="54" rx="8" fill="#1e293b" stroke="#64748b" />
+          <text x="844" y="95" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">auth</text>
+
+          <rect x="572" y="142" width="150" height="36" rx="8" fill="#1e293b" stroke="#64748b" />
+          <text x="647" y="164" text-anchor="middle" fill="#e2e8f0" font-size="12" font-weight="700">member (프로필·닉네임)</text>
+
+          <rect x="470" y="196" width="360" height="36" rx="8" fill="#1b2a52" stroke="#a78bfa" stroke-width="1.5" />
+          <text x="650" y="218" text-anchor="middle" fill="#ddd6fe" font-size="11.5" font-weight="700">common · PageResult&lt;T&gt; / PageResponse&lt;T&gt; (items 통일)</text>
+
+          <!-- comment -> post (sync event + repo) -->
+          <line x1="590" y1="86" x2="644" y2="86" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-green)" />
+          <text x="617" y="79" text-anchor="middle" fill="#86efac" font-size="9">의존/구독</text>
+
+          <!-- comment -> member & common -->
+          <line x1="510" y1="118" x2="600" y2="140" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="485" y1="118" x2="520" y2="194" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow)" />
+
+          <!-- post -> member & common -->
+          <line x1="714" y1="118" x2="675" y2="140" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#arrow)" />
+          <line x1="745" y1="118" x2="745" y2="194" stroke="#a78bfa" stroke-width="1.5" marker-end="url(#arrow)" />
+
+          <!-- auth -> member -->
+          <line x1="825" y1="118" x2="725" y2="148" stroke="#60a5fa" stroke-width="1.5" marker-end="url(#arrow)" />
+        </svg>
+        <div class="diagram-caption">그림 1. <code>ArchUnit NO_PACKAGE_CYCLES</code>를 지키는 단방향 슬라이스 의존 구조와 공통 페이징 통합</div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 920 215" width="100%" height="auto" role="img" aria-label="3쿼리 배치 조회 및 부모 댓글 연쇄 소프트 삭제 흐름도">
+          <!-- Top flow: Read -->
+          <text x="16" y="24" fill="#93c5fd" font-size="12.5" font-weight="800">A. 댓글 목록 조회 — 페이지당 고정 3회 조회 (N+1 차단)</text>
+
+          <rect x="16" y="38" width="210" height="58" rx="9" fill="#172448" stroke="#60a5fa" />
+          <text x="121" y="60" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">1) 부모 댓글 페이징</text>
+          <text x="121" y="78" text-anchor="middle" fill="#93c5fd" font-size="10">parent_id IS NULL · ASC</text>
+
+          <line x1="226" y1="67" x2="258" y2="67" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="260" y="38" width="215" height="58" rx="9" fill="#172448" stroke="#60a5fa" />
+          <text x="367" y="60" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">2) 대댓글 IN 배치 조회</text>
+          <text x="367" y="78" text-anchor="middle" fill="#93c5fd" font-size="10">parent_id IN (부모IDs) · ASC</text>
+
+          <line x1="475" y1="67" x2="507" y2="67" stroke="#60a5fa" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="509" y="38" width="205" height="58" rx="9" fill="#172448" stroke="#34d399" />
+          <text x="611" y="60" text-anchor="middle" fill="#e2e8f0" font-size="11.5" font-weight="700">3) 작성자 회원 배치 조회</text>
+          <text x="611" y="78" text-anchor="middle" fill="#86efac" font-size="10">findAllById(부모+대댓글 authorIds)</text>
+
+          <line x1="714" y1="67" x2="746" y2="67" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-green)" />
+
+          <rect x="748" y="38" width="156" height="58" rx="9" fill="#1a2f43" stroke="#34d399" />
+          <text x="826" y="60" text-anchor="middle" fill="#d1fae5" font-size="11.5" font-weight="700">메모리 조립</text>
+          <text x="826" y="78" text-anchor="middle" fill="#86efac" font-size="10">replies 중첩 + 탈퇴 마스킹</text>
+
+          <!-- Bottom flow: Delete -->
+          <text x="16" y="128" fill="#fca5a5" font-size="12.5" font-weight="800">B. 부모 댓글 삭제 — 동일 트랜잭션 내 flush → 벌크 UPDATE → clear</text>
+
+          <rect x="16" y="142" width="215" height="56" rx="9" fill="#2b1929" stroke="#f87171" />
+          <text x="123" y="164" text-anchor="middle" fill="#fee2e2" font-size="11.5" font-weight="700">1) comment.delete(now)</text>
+          <text x="123" y="182" text-anchor="middle" fill="#fca5a5" font-size="10">부모 엔티티 DELETED 변경</text>
+
+          <line x1="231" y1="170" x2="265" y2="170" stroke="#f87171" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="267" y="142" width="225" height="56" rx="9" fill="#2b1929" stroke="#fbbf24" />
+          <text x="379" y="164" text-anchor="middle" fill="#fef3c7" font-size="11.5" font-weight="700">2) flushAutomatically = true</text>
+          <text x="379" y="182" text-anchor="middle" fill="#fde68a" font-size="10">부모 UPDATE SQL을 DB에 선반영</text>
+
+          <line x1="492" y1="170" x2="526" y2="170" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#arrow)" />
+
+          <rect x="528" y="142" width="215" height="56" rx="9" fill="#2b1929" stroke="#f87171" />
+          <text x="635" y="164" text-anchor="middle" fill="#fee2e2" font-size="11.5" font-weight="700">3) 하위 대댓글 벌크 UPDATE</text>
+          <text x="635" y="182" text-anchor="middle" fill="#fca5a5" font-size="10">WHERE parent_id=? AND ACTIVE</text>
+
+          <line x1="743" y1="170" x2="774" y2="170" stroke="#34d399" stroke-width="1.8" marker-end="url(#arrow-green)" />
+
+          <rect x="776" y="142" width="128" height="56" rx="9" fill="#182f35" stroke="#34d399" />
+          <text x="840" y="164" text-anchor="middle" fill="#d1fae5" font-size="11.5" font-weight="700">4) 1차 캐시 clear</text>
+          <text x="840" y="182" text-anchor="middle" fill="#86efac" font-size="10">원자적 COMMIT</text>
+        </svg>
+        <div class="diagram-caption">그림 2. N+1 방지 3단계 배치 조회 흐름(상)과 부모 댓글 연쇄 소프트 삭제 트랜잭션 흐름(하)</div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: WALKTHROUGH -->
+    <section id="walkthrough">
+      <div class="section-kicker">Section 03 · Walkthrough</div>
+      <h2>3. 해설 — 핵심 Diff 블록별 동작 원리</h2>
+
+      <!-- Block 1 -->
+      <article class="walk-card" id="walk-1">
+        <div class="walk-header">
+          <h3 class="walk-title">블록 1. 도메인 불변식 — <code>CommentContent</code> 값 객체와 <code>Comment</code> 1뎁스 강제</h3>
+          <span class="badge good">R48 · R50 · ADR-0003</span>
+        </div>
+        <p>
+          본문 검증(앞뒤 공백 제거, 1~1,000자)은 <code>CommentContent</code> 생성자에서 1차 강제합니다.
+          <code>Comment</code> 엔티티는 <code>parentId == null</code>을 부모 댓글, <code>parentId != null</code>을 1뎁스 대댓글로 정의하고,
+          <code>createReply()</code>에서 삭제 여부·동일 게시물 소속·1뎁스 제한을 도메인 규칙으로 차단합니다.
+        </p>
+        <div class="diff-block">
+          <div class="diff-file">src/main/java/com/blog/comment/domain/CommentContent.java &amp; Comment.java (신규)</div>
+          <span class="diff-line diff-add">+@Embeddable</span>
+          <span class="diff-line diff-add">+public record CommentContent(String value) {</span>
+          <span class="diff-line diff-add">+    public static final int MIN_LENGTH = 1;</span>
+          <span class="diff-line diff-add">+    public static final int MAX_LENGTH = 1_000;</span>
+          <span class="diff-line diff-add">+    public CommentContent {</span>
+          <span class="diff-line diff-add">+        if (value == null) throw new CommentDomainException(INVALID_COMMENT_CONTENT, ...);</span>
+          <span class="diff-line diff-add">+        String normalized = value.trim();</span>
+          <span class="diff-line diff-add">+        if (normalized.length() &lt; MIN_LENGTH || normalized.length() &gt; MAX_LENGTH)</span>
+          <span class="diff-line diff-add">+            throw new CommentDomainException(CommentErrorCode.INVALID_COMMENT_CONTENT);</span>
+          <span class="diff-line diff-add">+        value = normalized;</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+}</span>
+          <span class="diff-line diff-ctx"> </span>
+          <span class="diff-line diff-add">+public static Comment createReply(Long postId, Long authorId, Comment parent, CommentContent content, Instant now) {</span>
+          <span class="diff-line diff-add">+    validateCreationArgs(postId, authorId, content, now);</span>
+          <span class="diff-line diff-add">+    if (parent.isDeleted() || !parent.belongsToPost(postId)) {</span>
+          <span class="diff-line diff-add">+        throw new CommentDomainException(CommentErrorCode.COMMENT_NOT_FOUND);</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+    parent.ensureCanHaveReply(); // isReply() == true 면 400 COMMENT_DEPTH_EXCEEDED</span>
+          <span class="diff-line diff-add">+    return new Comment(postId, authorId, parent.getId(), content, now);</span>
+          <span class="diff-line diff-add">+}</span>
+          <span class="diff-line diff-add">+public boolean isParent() { return this.parentId == null; }</span>
+          <span class="diff-line diff-add">+public boolean isReply()  { return this.parentId != null; }</span>
+        </div>
+        <div class="callout">
+          <strong>엣지 케이스 &amp; 설계 포인트:</strong> 다른 게시물(<code>postId = 200</code>)에 속한 부모 댓글 ID를 <code>POST /api/v1/posts/100/comments</code>의 <code>parentId</code>로 넘기면 <code>!parent.belongsToPost(postId)</code>가 차단하여 <code>404 COMMENT_NOT_FOUND</code>를 반환합니다. 또한 <code>CommentService</code>가 DB 조회 전에 <code>new CommentContent(rawContent)</code>를 먼저 실행하므로 잘못된 본문은 DB를 치지 않고 즉시 <code>400</code>으로 실패(Fail-Fast)합니다.
+        </div>
+      </article>
+
+      <!-- Block 2 -->
+      <article class="walk-card" id="walk-2">
+        <div class="walk-header">
+          <h3 class="walk-title">블록 2. N+1 없는 3단계 배치 조회, 복합 인덱스 2종, 프로필 이미지·탈퇴 마스킹</h3>
+          <span class="badge info">R49 · R54 · R55 · AC99–AC102</span>
+        </div>
+        <p>
+          <code>CommentService.findByPost()</code>는 부모 댓글 기준 오프셋 페이지네이션(등록순 <code>createdAt ASC, id ASC</code>)을 수행한 뒤,
+          현재 페이지에 포함된 부모 ID 목록으로 대댓글을 1회 <code>IN</code> 조회하고, 부모와 대댓글의 모든 <code>authorId</code>를 모아
+          <code>memberRepository.findAllById(authorIds)</code> 1회로 닉네임과 프로필 이미지 URL을 해석합니다.
+        </p>
+        <div class="diff-block">
+          <div class="diff-file">src/main/java/com/blog/comment/domain/Comment.java &amp; CommentService.java (신규)</div>
+          <span class="diff-line diff-add">+@Table(name = "comments", indexes = {</span>
+          <span class="diff-line diff-add">+    @Index(name = "idx_comments_post_parent_status_created_at_id", columnList = "post_id, parent_id, status, created_at, id"),</span>
+          <span class="diff-line diff-add">+    @Index(name = "idx_comments_parent_status_created_at_id",      columnList = "parent_id, status, created_at, id")</span>
+          <span class="diff-line diff-add">+})</span>
+          <span class="diff-line diff-ctx"> </span>
+          <span class="diff-line diff-add">+Page&lt;Comment&gt; parentPage = commentRepository.findAllByPostIdAndParentIdIsNullAndStatus(</span>
+          <span class="diff-line diff-add">+        post.getId(), CommentStatus.ACTIVE, pageable);</span>
+          <span class="diff-line diff-add">+List&lt;Comment&gt; parents = parentPage.getContent();</span>
+          <span class="diff-line diff-add">+if (parents.isEmpty()) { return PageResult.from(parentPage, List.of()); }</span>
+          <span class="diff-line diff-add">+List&lt;Comment&gt; replies = commentRepository.findAllByParentIdInAndStatusOrderByCreatedAtAscIdAsc(</span>
+          <span class="diff-line diff-add">+        parentIds, CommentStatus.ACTIVE);</span>
+          <span class="diff-line diff-add">+Map&lt;Long, AuthorSummary&gt; authorsById = memberRepository.findAllById(authorIds).stream()</span>
+          <span class="diff-line diff-add">+        .collect(Collectors.toMap(Member::getId, AuthorSummary::from));</span>
+        </div>
+        <div class="callout good">
+          <strong>성능 &amp; 보안 효과:</strong> 부모 댓글이 0건이면 <code>if (parents.isEmpty())</code> 조기 반환으로 빈 <code>IN ()</code> 쿼리와 회원 조회를 아예 생략합니다. 탈퇴한 회원은 <code>AuthorSummary.WITHDRAWN</code>(<code>"탈퇴한 회원"</code>, <code>authorProfileImageUrl = null</code>)으로 치환되며, 비공개(<code>PRIVATE</code>) 게시물은 비로그인·타인 요청에 <code>404 POST_NOT_FOUND</code>를 반환해 존재 여부를 숨깁니다.
+        </div>
+      </article>
+
+      <!-- Block 3 -->
+      <article class="walk-card" id="walk-3">
+        <div class="walk-header">
+          <h3 class="walk-title">블록 3. 부모 댓글 삭제 시 하위 대댓글 일괄 소프트 삭제</h3>
+          <span class="badge warn">R51 · R52 · AC103–AC106</span>
+        </div>
+        <p>
+          댓글 수정·삭제는 활성 작성자 본인만 허용하며(타인 <code>403 COMMENT_ACCESS_DENIED</code>),
+          삭제 대상이 부모 댓글(<code>comment.isParent()</code>)이면 같은 트랜잭션 안에서 하위 <code>ACTIVE</code> 대댓글을
+          단일 벌크 <code>UPDATE</code>로 일괄 소프트 삭제합니다. 대댓글 단독 삭제 시에는 불필요한 벌크 쿼리를 실행하지 않습니다.
+        </p>
+        <div class="diff-block">
+          <div class="diff-file">src/main/java/com/blog/comment/application/CommentService.java &amp; CommentRepository.java (신규)</div>
+          <span class="diff-line diff-add">+@Transactional</span>
+          <span class="diff-line diff-add">+public void delete(Long memberId, Long commentId) {</span>
+          <span class="diff-line diff-add">+    Member author = findActiveMemberOrThrow(memberId);</span>
+          <span class="diff-line diff-add">+    Comment comment = findActiveCommentOrThrow(commentId);</span>
+          <span class="diff-line diff-add">+    if (!comment.isOwnedBy(author.getId())) {</span>
+          <span class="diff-line diff-add">+        throw new CommentDomainException(CommentErrorCode.COMMENT_ACCESS_DENIED);</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+    Instant deletedAt = clock.instant();</span>
+          <span class="diff-line diff-add">+    comment.delete(deletedAt);</span>
+          <span class="diff-line diff-add">+    if (comment.isParent()) {</span>
+          <span class="diff-line diff-add">+        commentRepository.softDeleteActiveRepliesByParentId(comment.getId(), deletedAt);</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+}</span>
+          <span class="diff-line diff-ctx"> </span>
+          <span class="diff-line diff-add">+@Modifying(clearAutomatically = true, flushAutomatically = true)</span>
+          <span class="diff-line diff-add">+@Query("update Comment c set c.status = ...DELETED, c.deletedAt = :deletedAt"</span>
+          <span class="diff-line diff-add">+        + " where c.parentId = :parentId and c.status = ...ACTIVE")</span>
+          <span class="diff-line diff-add">+int softDeleteActiveRepliesByParentId(@Param("parentId") Long parentId, @Param("deletedAt") Instant deletedAt);</span>
+        </div>
+        <div class="callout warn">
+          <strong>치명적 엣지 케이스 — <code>flushAutomatically = true</code>의 결정적 역할:</strong>
+          <code>comment.delete(deletedAt)</code>는 영속성 컨텍스트의 부모 엔티티만 변경(더티 상태)합니다. 바로 뒤에서 <code>clearAutomatically = true</code>만 있고 <code>flushAutomatically = true</code>가 빠졌다면, 부모의 <code>DELETED</code> 변경이 DB에 flush되기 전에 1차 캐시가 비워져 <strong>대댓글만 삭제되고 부모 댓글은 <code>ACTIVE</code>로 남는 데이터 손실 버그</strong>가 발생합니다.
+        </div>
+      </article>
+
+      <!-- Block 4 -->
+      <article class="walk-card" id="walk-4">
+        <div class="walk-header">
+          <h3 class="walk-title">블록 4. 게시물 삭제 시 소속 댓글 일괄 삭제 — <code>PostDeletedEvent</code> 단방향 연동</h3>
+          <span class="badge good">R53 · AC107 · ADR-0011</span>
+        </div>
+        <p>
+          <code>PostService</code>가 <code>CommentRepository</code>를 직접 주입하면 <code>post → comment → post</code> 순환 의존이 발생해
+          <code>ArchitectureTest.NO_PACKAGE_CYCLES</code>가 즉시 실패합니다.
+          대신 <code>PostService.delete()</code>는 <code>PostDeletedEvent</code>만 발행하고, <code>comment</code> 슬라이스의
+          <code>CommentPostEventListener</code>가 동기 <code>@EventListener</code>로 받아 같은 트랜잭션에서 일괄 소프트 삭제합니다.
+        </p>
+        <div class="diff-block">
+          <div class="diff-file">src/main/java/com/blog/post/application/PostService.java (수정) &amp; CommentPostEventListener.java (신규)</div>
+          <span class="diff-line diff-del">-        post.delete(clock.instant());</span>
+          <span class="diff-line diff-add">+        Instant deletedAt = clock.instant();</span>
+          <span class="diff-line diff-add">+        post.delete(deletedAt);</span>
+          <span class="diff-line diff-add">+        eventPublisher.publishEvent(new PostDeletedEvent(post.getId(), deletedAt));</span>
+          <span class="diff-line diff-ctx"> </span>
+          <span class="diff-line diff-add">+@Component</span>
+          <span class="diff-line diff-add">+@RequiredArgsConstructor</span>
+          <span class="diff-line diff-add">+public class CommentPostEventListener {</span>
+          <span class="diff-line diff-add">+    private final CommentRepository commentRepository;</span>
+          <span class="diff-line diff-add">+    @EventListener</span>
+          <span class="diff-line diff-add">+    public void onPostDeleted(PostDeletedEvent event) {</span>
+          <span class="diff-line diff-add">+        commentRepository.softDeleteActiveByPostId(event.postId(), event.deletedAt());</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+}</span>
+        </div>
+        <div class="callout">
+          <strong>동일 트랜잭션 보장:</strong> 비동기나 <code>AFTER_COMMIT</code>이 아닌 동기 <code>@EventListener</code>이므로 게시물 삭제와 소속 댓글 일괄 소프트 삭제가 <strong>단일 DB 트랜잭션</strong> 안에서 함께 커밋되거나 함께 롤백됩니다.
+        </div>
+      </article>
+
+      <!-- Block 5 -->
+      <article class="walk-card" id="walk-5">
+        <div class="walk-header">
+          <h3 class="walk-title">블록 5. 공통 제네릭 페이징(<code>PageResult&lt;T&gt;</code>/<code>PageResponse&lt;T&gt;</code>) 통합 및 보안 경계</h3>
+          <span class="badge info">AC69 · AC99 · AC108</span>
+        </div>
+        <p>
+          중복되던 <code>PostPageResult</code>/<code>PostPageResponse</code>와 <code>CommentPageResult</code>/<code>CommentPageResponse</code>를 삭제하고
+          <code>com.blog.common</code>의 제네릭 <code>PageResult&lt;T&gt;</code>·<code>PageResponse&lt;T&gt;</code>로 통합했습니다.
+          보안 필터에서는 공개 게시물 댓글 조회 경로(<code>GET /api/v1/posts/*/comments</code>)만 <code>permitAll()</code>에 추가하고,
+          작성(<code>POST</code>)·수정(<code>PATCH</code>)·삭제(<code>DELETE</code>)는 모두 JWT 인증 필수로 유지했습니다.
+        </p>
+        <div class="diff-block">
+          <div class="diff-file">src/main/java/com/blog/post/web/PostController.java &amp; SecurityConfig.java (수정)</div>
+          <span class="diff-line diff-del">-    public ResponseEntity&lt;PostPageResponse&gt; getPublicPosts(...) {</span>
+          <span class="diff-line diff-del">-        PostPageResult result = postService.findPublicPosts(page, size);</span>
+          <span class="diff-line diff-del">-        return ResponseEntity.ok(PostPageResponse.from(result));</span>
+          <span class="diff-line diff-add">+    public ResponseEntity&lt;PageResponse&lt;PostSummaryResponse&gt;&gt; getPublicPosts(...) {</span>
+          <span class="diff-line diff-add">+        PageResult&lt;PostSummaryResult&gt; result = postService.findPublicPosts(page, size);</span>
+          <span class="diff-line diff-add">+        return ResponseEntity.ok(PageResponse.from(result, PostSummaryResponse::from));</span>
+          <span class="diff-line diff-ctx">     }</span>
+          <span class="diff-line diff-ctx"> </span>
+          <span class="diff-line diff-ctx">     .requestMatchers(HttpMethod.GET,</span>
+          <span class="diff-line diff-ctx">             API_V1_PREFIX + "/posts",</span>
+          <span class="diff-line diff-ctx">             API_V1_PREFIX + "/posts/*",</span>
+          <span class="diff-line diff-add">+            API_V1_PREFIX + "/posts/*/comments",</span>
+          <span class="diff-line diff-ctx">             API_V1_PREFIX + "/profile-images/*")</span>
+          <span class="diff-line diff-ctx">     .permitAll()</span>
+        </div>
+        <div class="callout warn">
+          <strong>API 호환성 파급 범위:</strong> <code>PageResponse&lt;T&gt;</code> 통합으로 기존 게시물 목록 API(<code>GET /api/v1/posts</code>, <code>GET /api/v1/posts/me</code>)의 JSON 목록 키가 <code>posts</code>에서 <code>items</code>로 변경되었습니다. 프론트엔드나 기존 클라이언트가 있다면 <code>response.posts</code> 대신 <code>response.items</code>로 함께 전환해야 하며, <code>docs/spec/05-post.md</code>와 7개 게시물 테스트를 이미 동기화했습니다.
+        </div>
+      </article>
+    </section>
+
+    <!-- SECTION 4: PR GATE QUIZ -->
+    <section id="quiz">
+      <div class="section-kicker">Section 04 · Recall Quiz (PR Gate)</div>
+      <h2>4. 회상 퀴즈 5문제 — PR 승인 게이트 (4/5 이상 PASS)</h2>
+      <p>
+        단순 암기가 아닌 <strong>맥락 · 데이터 흐름 · 엣지 케이스 · 설계 트레이드오프 · 파급 범위</strong> 5가지 관점을 점검합니다.
+        각 문제를 선택하고 개별 채점하거나 하단 버튼으로 한 번에 채점해 PR 게이트 판정을 확인하세요.
+      </p>
+
+      <div id="quizContainer"></div>
+
+      <div class="quiz-actions">
+        <button type="button" class="btn-primary" id="gradeAllBtn">전체 채점 및 PR 게이트 판정</button>
+        <button type="button" class="btn-secondary" id="resetBtn">다시 풀기</button>
+      </div>
+
+      <div id="gateBanner" class="gate-banner" role="status" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      const QUESTIONS = [
+        {
+          id: 1,
+          angle: "관점 1 · 변경 목적 및 맥락",
+          walkId: "walk-4",
+          walkTitle: "블록 4 (PostDeletedEvent 단방향 연동)",
+          prompt: "게시물이 삭제될 때 소속 댓글을 함께 소프트 삭제하기 위해 PostService가 CommentRepository를 직접 주입하지 않고 PostDeletedEvent + CommentPostEventListener 방식을 채택한 핵심 이유는 무엇인가요?",
+          options: [
+            "게시물 삭제 후 댓글 삭제를 비동기 별도 스레드로 늦춰 응답 속도를 높이기 위해서",
+            "comment → post 단방향 의존성을 유지해 최상위 패키지 슬라이스 간 순환 의존(ArchUnit NO_PACKAGE_CYCLES)을 방지하면서 동일 트랜잭션 원자성을 지키기 위해서",
+            "Spring Data JPA가 서로 다른 패키지의 Repository 두 개를 한 서비스에 주입하는 것을 금지하기 위해서",
+            "게시물 삭제가 롤백되어도 댓글은 먼저 삭제되도록 트랜잭션을 분리하기 위해서"
+          ],
+          answer: 1,
+          explanation: "comment 슬라이스는 이미 PostRepository를 참조하므로 PostService가 CommentRepository를 직접 주입하면 post ↔ comment 순환 의존이 생깁니다. PostDeletedEvent를 post에 두고 comment의 동기 @EventListener가 구독하면 단방향 DAG와 단일 트랜잭션 원자성을 동시에 지킬 수 있습니다."
+        },
+        {
+          id: 2,
+          angle: "관점 2 · 핵심 로직 및 데이터 흐름",
+          walkId: "walk-2",
+          walkTitle: "블록 2 (3단계 배치 조회 및 N+1 방지)",
+          prompt: "CommentService.findByPost()가 부모 댓글 20개와 대댓글 50개가 달린 공개 게시물의 첫 페이지를 조회할 때, N+1을 방지하는 조회 흐름으로 정확한 것은 무엇인가요?",
+          options: [
+            "부모 댓글 20건 조회 후, 각 부모 댓글마다 대댓글 쿼리를 1번씩(20회) 실행하고 작성자는 캐시에서 읽는다",
+            "부모 댓글과 대댓글을 @OneToMany EAGER 조인으로 한 번에 가져온 뒤 메모리에서 페이징한다",
+            "부모 댓글 페이지 조회(1) → 현재 페이지 부모 ID들로 대댓글 IN 배치 조회(2) → 부모·대댓글의 모든 authorId를 모아 MemberRepository.findAllById() 배치 조회(3) 후 메모리에서 조립한다",
+            "댓글 테이블에 작성자 닉네임과 프로필 이미지 URL을 중복 저장해 회원 테이블을 아예 조회하지 않는다"
+          ],
+          answer: 2,
+          explanation: "부모 댓글 기준 오프셋 페이징(1) → parentId IN (...) 대댓글 배치 조회(2) → 모든 작성자 ID를 Set으로 모아 findAllById() 1회 조회(3)의 고정 3단계 구조로 N+1을 차단하며, 작성자 최신 닉네임·프로필 이미지 URL·탈퇴 마스킹을 즉시 반영합니다."
+        },
+        {
+          id: 3,
+          angle: "관점 3 · 엣지 케이스 및 예외 처리",
+          walkId: "walk-3",
+          walkTitle: "블록 3 (부모 댓글 삭제 및 flushAutomatically)",
+          prompt: "CommentService.delete()에서 부모 댓글에 comment.delete(deletedAt)를 호출한 직후 softDeleteActiveRepliesByParentId()를 실행합니다. 만약 @Modifying에 clearAutomatically = true만 있고 flushAutomatically = true가 빠졌다면 어떤 버그가 발생할까요?",
+          options: [
+            "컴파일 오류가 발생해 빌드가 실패한다",
+            "하위 대댓글만 DELETED로 업데이트되고, 영속성 컨텍스트에 아직 flush되지 않았던 부모 댓글의 DELETED 변경은 clear로 유실되어 부모가 ACTIVE로 남는다",
+            "부모 댓글과 대댓글 모두 물리 DELETE 되어 복구할 수 없게 된다",
+            "다른 부모 댓글의 대댓글까지 전부 삭제된다"
+          ],
+          answer: 1,
+          explanation: "comment.delete(deletedAt)는 영속성 컨텍스트의 더티 상태만 바꿉니다. flushAutomatically = true가 있어야 벌크 UPDATE 직전에 부모의 UPDATE SQL이 DB에 먼저 반영되고, 그다음 clearAutomatically = true가 1차 캐시를 안전하게 비울 수 있습니다."
+        },
+        {
+          id: 4,
+          angle: "관점 4 · 설계 선택 근거 및 트레이드오프",
+          walkId: "walk-1",
+          walkTitle: "블록 1 (CommentContent 값 객체와 단일 테이블 1뎁스)",
+          prompt: "댓글 본문 검증을 Comment 엔티티가 아닌 CommentContent 값 객체 생성자에 두고, 단일 comments 테이블에서 parentId == null 여부로 부모/대댓글을 구분한 설계의 장점으로 올바른 것은 무엇인가요?",
+          options: [
+            "3뎁스·4뎁스 무제한 계층을 별도 로직 없이 자동으로 지원할 수 있다",
+            "CommentContent 생성만으로 유효성이 보장되어 create/createReply/update의 중복 검증과 불필요한 DB 선조회를 막고, 단일 테이블로 수정·삭제 API와 도메인 규칙을 하나로 통합할 수 있다",
+            "DB에 NOT NULL이나 길이 제약조건을 걸지 않아도 모든 외부 입력이 자동 차단된다",
+            "대댓글 조회 시 부모 댓글 ID를 인덱스에 넣지 않아도 항상 풀 스캔보다 빠르다"
+          ],
+          answer: 1,
+          explanation: "ADR-0003에 따라 CommentContent 생성자에서 트리밍·1~1,000자 검증을 1차 강제하면 서비스에서 DB 조회 전 Fail-Fast가 가능하고 엔티티 메서드 간 중복 검증이 사라집니다. 또한 단일 테이블에서 parentId == null로 부모를 구분하면 수정/삭제 API가 단일화되고 1뎁스 제한은 parent.isReply() 한 줄로 강제됩니다."
+        },
+        {
+          id: 5,
+          angle: "관점 5 · 회귀 위험 및 변경 파급 범위",
+          walkId: "walk-5",
+          walkTitle: "블록 5 (공통 PageResponse<T> 통합 및 보안 경계)",
+          prompt: "PostPageResponse와 CommentPageResponse를 공통 PageResponse<T>로 통합하고 SecurityConfig에 GET /api/v1/posts/*/comments를 permitAll()로 추가했을 때, 기존 시스템에 미치는 파급과 보안 주의사항으로 가장 정확한 것은 무엇인가요?",
+          options: [
+            "기존 게시물 목록 API(GET /api/v1/posts, GET /api/v1/posts/me)의 JSON 목록 키가 posts에서 items로 변경되었으며, 비공개 게시물 댓글 조회 차단은 필터가 아니라 CommentService에서 소유권 검증으로 404 처리해야 한다",
+            "SecurityConfig에서 GET /api/v1/posts/*/comments를 permitAll()로 열었기 때문에 POST /api/v1/posts/*/comments도 비인증으로 허용된다",
+            "PageResponse<T> 통합으로 인해 게시물 상세 조회(GET /api/v1/posts/{postId}) 응답도 items 배열로 감싸진다",
+            "SecurityConfig 변경으로 인해 댓글 목록 조회 요청마다 JSESSIONID 세션 쿠키가 생성된다"
+          ],
+          answer: 0,
+          explanation: "공통 PageResponse<T> 도입으로 게시물 목록 응답의 키가 posts → items로 통일되어 기존 클라이언트·테스트·명세(05-post.md) 동기화가 필요합니다. 또한 GET /api/v1/posts/*/comments는 공개 게시물을 위해 permitAll()이지만 비공개(PRIVATE) 게시물은 CommentService가 작성자 본인(ACTIVE) 여부를 확인해 타인·비인증 요청에 404 POST_NOT_FOUND를 반환합니다."
+        }
+      ];
+
+      const container = document.getElementById("quizContainer");
+      const progressText = document.getElementById("progressText");
+      const progressFill = document.getElementById("progressFill");
+      const gateBanner = document.getElementById("gateBanner");
+      const state = {}; // id -> { selected, graded, correct }
+
+      function renderQuiz() {
+        container.innerHTML = "";
+        QUESTIONS.forEach((q) => {
+          const card = document.createElement("div");
+          card.className = "quiz-item";
+          card.id = "q-card-" + q.id;
+
+          const optionsHtml = q.options.map((opt, idx) => `
+            <label class="option-label">
+              <input type="radio" name="q-${q.id}" value="${idx}" />
+              <span>${opt}</span>
+            </label>
+          `).join("");
+
+          card.innerHTML = `
+            <div class="quiz-meta">Q${q.id} · ${q.angle}</div>
+            <div class="quiz-q">${q.prompt}</div>
+            <div class="options">${optionsHtml}</div>
+            <div class="quiz-actions">
+              <button type="button" class="btn-secondary" data-check="${q.id}">이 문제 확인</button>
+            </div>
+            <div class="feedback" id="fb-${q.id}"></div>
+          `;
+          container.appendChild(card);
+        });
+
+        container.querySelectorAll("button[data-check]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const id = Number(btn.getAttribute("data-check"));
+            gradeOne(id);
+            updateProgressAndGate(false);
+          });
+        });
+
+        container.querySelectorAll('input[type="radio"]').forEach((input) => {
+          input.addEventListener("change", () => {
+            updateProgressAndGate(false);
+          });
+        });
+      }
+
+      function gradeOne(id) {
+        const q = QUESTIONS.find((item) => item.id === id);
+        const chosen = container.querySelector(`input[name="q-${id}"]:checked`);
+        const fb = document.getElementById("fb-" + id);
+        if (!chosen) {
+          fb.className = "feedback show incorrect";
+          fb.innerHTML = "선택지를 먼저 골라주세요.";
+          return false;
+        }
+        const idx = Number(chosen.value);
+        const isCorrect = idx === q.answer;
+        state[id] = { selected: idx, graded: true, correct: isCorrect };
+        fb.className = "feedback show " + (isCorrect ? "correct" : "incorrect");
+        fb.innerHTML = `
+          <strong>${isCorrect ? "정답입니다!" : "오답입니다."}</strong>
+          ${q.explanation}
+          <br /><a href="#${q.walkId}">→ 관련 해설로 이동: ${q.walkTitle}</a>
+        `;
+        return true;
+      }
+
+      function updateProgressAndGate(forceBanner) {
+        const answeredCount = QUESTIONS.filter((q) =>
+          Boolean(container.querySelector(`input[name="q-${q.id}"]:checked`))
+        ).length;
+        const gradedCount = Object.values(state).filter((s) => s.graded).length;
+        const correctCount = Object.values(state).filter((s) => s.graded && s.correct).length;
+
+        progressText.textContent = gradedCount > 0
+          ? `채점 ${gradedCount}/5 (정답 ${correctCount})`
+          : `선택 ${answeredCount}/5`;
+        progressFill.style.width = `${(Math.max(answeredCount, gradedCount) / QUESTIONS.length) * 100}%`;
+
+        if (!forceBanner && gradedCount < QUESTIONS.length) {
+          return;
+        }
+
+        if (gradedCount < QUESTIONS.length) {
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML = `
+            <div class="gate-title">HOLD — 아직 모든 문제를 선택하지 않았습니다 (${gradedCount}/5 채점됨)</div>
+            <div>5문제를 모두 선택한 뒤 다시 채점해 주세요.</div>
+          `;
+          return;
+        }
+
+        const passed = correctCount >= 4;
+        const missed = QUESTIONS.filter((q) => !state[q.id]?.correct);
+        if (passed) {
+          gateBanner.className = "gate-banner show pass";
+          gateBanner.innerHTML = `
+            <div class="gate-title">PASS — PR 승인 준비 완료 (${correctCount}/5, ${Math.round(correctCount * 20)}%)</div>
+            <div>핵심 맥락·배치 조회·연쇄 소프트 삭제·이벤트 분리·API 파급 범위를 충분히 이해했습니다. 커밋 및 PR 진행이 가능합니다.</div>
+            ${missed.length > 0 ? `<ul class="gate-review-list">${missed.map((q) => `<li>놓친 Q${q.id} 복습: <a href="#${q.walkId}">${q.walkTitle}</a></li>`).join("")}</ul>` : ""}
+          `;
+        } else {
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML = `
+            <div class="gate-title">HOLD — 복습 필요 (${correctCount}/5, ${Math.round(correctCount * 20)}%)</div>
+            <div>PR 승인 기준(4/5, 80% 이상)에 미달했습니다. 아래 틀린 문제의 해설 섹션을 다시 읽고 재도전해 주세요.</div>
+            <ul class="gate-review-list">
+              ${missed.map((q) => `<li>Q${q.id} (${q.angle}): <a href="#${q.walkId}">${q.walkTitle} 복습하기</a></li>`).join("")}
+            </ul>
+          `;
+        }
+      }
+
+      document.getElementById("gradeAllBtn").addEventListener("click", () => {
+        QUESTIONS.forEach((q) => gradeOne(q.id));
+        updateProgressAndGate(true);
+        gateBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      });
+
+      document.getElementById("resetBtn").addEventListener("click", () => {
+        Object.keys(state).forEach((k) => delete state[k]);
+        gateBanner.className = "gate-banner";
+        gateBanner.innerHTML = "";
+        renderQuiz();
+        updateProgressAndGate(false);
+      });
+
+      renderQuiz();
+      updateProgressAndGate(false);
+    })();
+  </script>
+</body>
+</html>

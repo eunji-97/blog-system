@@ -1,5 +1,6 @@
 package com.blog.post.application;
 
+import com.blog.common.application.PageResult;
 import com.blog.member.application.ProfileImageUrlResolver;
 import com.blog.member.domain.Member;
 import com.blog.member.domain.MemberDomainException;
@@ -15,11 +16,13 @@ import com.blog.post.domain.PostTitle;
 import com.blog.post.domain.PostVisibility;
 import com.blog.post.infrastructure.PostRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +42,7 @@ public class PostService {
 
     private final PostRepository postRepository;
     private final MemberRepository memberRepository;
+    private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
     @Transactional
@@ -78,7 +82,7 @@ public class PostService {
     }
 
     @Transactional(readOnly = true)
-    public PostPageResult findPublicPosts(int page, int size) {
+    public PageResult<PostSummaryResult> findPublicPosts(int page, int size) {
         Pageable pageable = createPageable(page, size);
         Page<Post> postPage =
                 postRepository.findAllByStatusAndVisibility(
@@ -87,7 +91,7 @@ public class PostService {
     }
 
     @Transactional(readOnly = true)
-    public PostPageResult findMyPosts(
+    public PageResult<PostSummaryResult> findMyPosts(
             Long memberId, int page, int size, PostVisibility visibility) {
         Pageable pageable = createPageable(page, size);
         Member author = findActiveMemberOrThrow(memberId);
@@ -106,13 +110,7 @@ public class PostService {
                                         authorSummary.nickname(),
                                         authorSummary.profileImageUrl()))
                         .toList();
-        return new PostPageResult(
-                summaries,
-                postPage.getNumber(),
-                postPage.getSize(),
-                postPage.getTotalElements(),
-                postPage.getTotalPages(),
-                postPage.hasNext());
+        return PageResult.from(postPage, summaries);
     }
 
     @Transactional
@@ -144,7 +142,9 @@ public class PostService {
         if (!post.isOwnedBy(author.getId())) {
             throw new PostDomainException(PostErrorCode.POST_ACCESS_DENIED);
         }
-        post.delete(clock.instant());
+        Instant deletedAt = clock.instant();
+        post.delete(deletedAt);
+        eventPublisher.publishEvent(new PostDeletedEvent(post.getId(), deletedAt));
     }
 
     private Post findActivePostOrThrow(Long postId) {
@@ -172,16 +172,10 @@ public class PostService {
         return PageRequest.of(page, size, LATEST_SORT);
     }
 
-    private PostPageResult toPublicPageResult(Page<Post> postPage) {
+    private PageResult<PostSummaryResult> toPublicPageResult(Page<Post> postPage) {
         List<Post> posts = postPage.getContent();
         if (posts.isEmpty()) {
-            return new PostPageResult(
-                    List.of(),
-                    postPage.getNumber(),
-                    postPage.getSize(),
-                    postPage.getTotalElements(),
-                    postPage.getTotalPages(),
-                    postPage.hasNext());
+            return PageResult.from(postPage, List.of());
         }
         Set<Long> authorIds = posts.stream().map(Post::getAuthorId).collect(Collectors.toSet());
         Map<Long, AuthorSummary> authorsById =
@@ -197,13 +191,7 @@ public class PostService {
                                     post, summary.nickname(), summary.profileImageUrl());
                         })
                         .toList();
-        return new PostPageResult(
-                summaries,
-                postPage.getNumber(),
-                postPage.getSize(),
-                postPage.getTotalElements(),
-                postPage.getTotalPages(),
-                postPage.hasNext());
+        return PageResult.from(postPage, summaries);
     }
 
     private record AuthorSummary(String nickname, String profileImageUrl) {

@@ -1,13 +1,15 @@
 package com.blog.post.web;
 
-import com.blog.post.application.PostPageResult;
+import com.blog.common.application.PageResult;
+import com.blog.common.web.response.PageResponse;
 import com.blog.post.application.PostResult;
 import com.blog.post.application.PostService;
+import com.blog.post.application.PostSummaryResult;
 import com.blog.post.domain.PostVisibility;
 import com.blog.post.web.request.CreatePostRequest;
 import com.blog.post.web.request.UpdatePostRequest;
-import com.blog.post.web.response.PostPageResponse;
 import com.blog.post.web.response.PostResponse;
+import com.blog.post.web.response.PostSummaryResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -40,21 +42,22 @@ public class PostController {
     }
 
     @GetMapping
-    public ResponseEntity<PostPageResponse> getPublicPosts(
+    public ResponseEntity<PageResponse<PostSummaryResponse>> getPublicPosts(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        PostPageResult result = postService.findPublicPosts(page, size);
-        return ResponseEntity.ok(PostPageResponse.from(result));
+        PageResult<PostSummaryResult> result = postService.findPublicPosts(page, size);
+        return ResponseEntity.ok(PageResponse.from(result, PostSummaryResponse::from));
     }
 
     @GetMapping("/me")
-    public ResponseEntity<PostPageResponse> getMyPosts(
+    public ResponseEntity<PageResponse<PostSummaryResponse>> getMyPosts(
             @AuthenticationPrincipal Long memberId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) PostVisibility visibility) {
-        PostPageResult result = postService.findMyPosts(memberId, page, size, visibility);
-        return ResponseEntity.ok(PostPageResponse.from(result));
+        PageResult<PostSummaryResult> result =
+                postService.findMyPosts(memberId, page, size, visibility);
+        return ResponseEntity.ok(PageResponse.from(result, PostSummaryResponse::from));
     }
 
     @GetMapping("/{postId}")

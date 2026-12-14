@@ -35,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,6 +48,7 @@ class PostMutationServiceTest {
 
     @Mock private PostRepository postRepository;
     @Mock private MemberRepository memberRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private PostService postService;
 
@@ -54,7 +56,10 @@ class PostMutationServiceTest {
     void setUp() {
         postService =
                 new PostService(
-                        postRepository, memberRepository, Clock.fixed(MUTATED_AT, ZoneOffset.UTC));
+                        postRepository,
+                        memberRepository,
+                        eventPublisher,
+                        Clock.fixed(MUTATED_AT, ZoneOffset.UTC));
     }
 
     @Test
@@ -147,6 +152,7 @@ class PostMutationServiceTest {
         assertThat(post.getStatus()).isEqualTo(PostStatus.DELETED);
         assertThat(post.isDeleted()).isTrue();
         assertThat(post.getDeletedAt()).isEqualTo(MUTATED_AT);
+        verify(eventPublisher).publishEvent(new PostDeletedEvent(100L, MUTATED_AT));
     }
 
     @Test
@@ -190,6 +196,7 @@ class PostMutationServiceTest {
                 });
         assertThat(post.getStatus()).isEqualTo(PostStatus.ACTIVE);
         assertThat(post.getDeletedAt()).isNull();
+        verify(eventPublisher, never()).publishEvent(any());
     }
 
     private static Member createActiveMember(Long id, String email, String nickname) {

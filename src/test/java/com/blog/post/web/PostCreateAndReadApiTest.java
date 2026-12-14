@@ -268,13 +268,13 @@ class PostCreateAndReadApiTest {
 
         mockMvc.perform(get("/api/v1/posts").param("page", "0").param("size", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.posts.length()").value(1))
-                .andExpect(jsonPath("$.posts[0].id").value(secondPublicId))
-                .andExpect(jsonPath("$.posts[0].title").value("공개 글 2"))
-                .andExpect(jsonPath("$.posts[0].visibility").value("PUBLIC"))
-                .andExpect(jsonPath("$.posts[0].content").doesNotExist())
-                .andExpect(jsonPath("$.posts[0].authorNickname").value("작성자1"))
-                .andExpect(jsonPath("$.posts[0].authorProfileImageUrl").value(nullValue()))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(secondPublicId))
+                .andExpect(jsonPath("$.items[0].title").value("공개 글 2"))
+                .andExpect(jsonPath("$.items[0].visibility").value("PUBLIC"))
+                .andExpect(jsonPath("$.items[0].content").doesNotExist())
+                .andExpect(jsonPath("$.items[0].authorNickname").value("작성자1"))
+                .andExpect(jsonPath("$.items[0].authorProfileImageUrl").value(nullValue()))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(1))
                 .andExpect(jsonPath("$.totalElements").value(2))
@@ -284,7 +284,7 @@ class PostCreateAndReadApiTest {
 
         mockMvc.perform(get("/api/v1/posts").param("page", "1").param("size", "1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.posts[0].id").value(firstPublicId))
+                .andExpect(jsonPath("$.items[0].id").value(firstPublicId))
                 .andExpect(jsonPath("$.hasNext").value(false));
 
         mockMvc.perform(get("/api/v1/posts").param("page", "-1").param("size", "20"))

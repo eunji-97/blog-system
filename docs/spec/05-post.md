@@ -11,8 +11,8 @@
 | :--- | :--- | :--- | :--- | :--- |
 | 게시물 작성 | `POST /api/v1/posts` | 필수 (`Bearer <AccessToken>`) | `title`, `content`, `visibility`(선택, 기본 `PUBLIC`) | `201 Created` (`id`, `title`, `content`, `visibility`, `authorId`, `authorNickname`, `createdAt`, `updatedAt`) |
 | 게시물 단건 조회 | `GET /api/v1/posts/{postId}` | 선택 (`PUBLIC`은 공개, `PRIVATE`은 작성자 본인 인증 필수) | 경로 변수 `postId` | `200 OK` (`id`, `title`, `content`, `visibility`, `authorId`, `authorNickname`, `createdAt`, `updatedAt`) |
-| 공개 게시물 목록 조회 | `GET /api/v1/posts` | 불필요 (공개) | 쿼리 `page`(기본 `0`), `size`(기본 `20`) | `200 OK` (`posts`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`) |
-| 내 게시물 목록 조회 | `GET /api/v1/posts/me` | 필수 (`Bearer <AccessToken>`) | 쿼리 `page`(기본 `0`), `size`(기본 `20`), `visibility`(선택: `PUBLIC` 또는 `PRIVATE`) | `200 OK` (`posts`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`) |
+| 공개 게시물 목록 조회 | `GET /api/v1/posts` | 불필요 (공개) | 쿼리 `page`(기본 `0`), `size`(기본 `20`) | `200 OK` (`items`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`) |
+| 내 게시물 목록 조회 | `GET /api/v1/posts/me` | 필수 (`Bearer <AccessToken>`) | 쿼리 `page`(기본 `0`), `size`(기본 `20`), `visibility`(선택: `PUBLIC` 또는 `PRIVATE`) | `200 OK` (`items`, `page`, `size`, `totalElements`, `totalPages`, `hasNext`) |
 | 게시물 수정 | `PUT /api/v1/posts/{postId}` | 필수 (작성자 본인) | `title`, `content`, `visibility`(필수) | `200 OK` (`id`, `title`, `content`, `visibility`, `authorId`, `authorNickname`, `createdAt`, `updatedAt`) |
 | 게시물 삭제 | `DELETE /api/v1/posts/{postId}` | 필수 (작성자 본인) | 없음 | `204 No Content` |
 
@@ -36,7 +36,7 @@
 - **AC68**: 시스템은 작성자가 탈퇴(`WITHDRAWN`)한 전체 공개(`PUBLIC`) 활성 게시물의 단건 조회 요청을 수신하면 HTTP 상태 코드 `200 OK`와 `authorNickname`이 `"탈퇴한 회원"`인 상세 JSON을 반환해야 합니다 (**MUST**).
 
 ### 2.3 공개 게시물 목록 조회 (`GET /api/v1/posts`)
-- **AC69**: 시스템은 인증 헤더 없이 `GET /api/v1/posts` 요청을 수신하면 기본값 `page=0`, `size=20`을 적용해 활성 상태(`ACTIVE`)이면서 전체 공개(`PUBLIC`)인 게시물만 최신순(`createdAt DESC`, `id DESC`)으로 정렬하여 HTTP 상태 코드 `200 OK`와 `posts` 요약 목록(`id`, `title`, `visibility`, `authorId`, `authorNickname`, `createdAt`, `updatedAt`), `page`, `size`, `totalElements`, `totalPages`, `hasNext`를 반환해야 합니다 (**MUST**).
+- **AC69**: 시스템은 인증 헤더 없이 `GET /api/v1/posts` 요청을 수신하면 기본값 `page=0`, `size=20`을 적용해 활성 상태(`ACTIVE`)이면서 전체 공개(`PUBLIC`)인 게시물만 최신순(`createdAt DESC`, `id DESC`)으로 정렬하여 HTTP 상태 코드 `200 OK`와 `items` 요약 목록(`id`, `title`, `visibility`, `authorId`, `authorNickname`, `authorProfileImageUrl`, `createdAt`, `updatedAt`), `page`, `size`, `totalElements`, `totalPages`, `hasNext`를 반환해야 합니다 (**MUST**).
 - **AC70**: 시스템은 비공개(`PRIVATE`) 게시물과 소프트 삭제(`DELETED`) 게시물을 공개 목록 응답과 `totalElements` 집계에서 제외해야 합니다 (**MUST**).
 - **AC71**: 시스템은 `page`가 0 미만이거나 `size`가 1 미만 또는 100 초과인 목록 조회 요청을 수신하면 HTTP 상태 코드 `400 Bad Request`로 거절해야 합니다 (**MUST**).
 - **AC72**: 시스템은 공개 목록 응답에 탈퇴 회원이 작성한 `PUBLIC` 활성 게시물이 포함된 경우 해당 항목의 `authorNickname`을 `"탈퇴한 회원"`으로 반환해야 합니다 (**MUST**).

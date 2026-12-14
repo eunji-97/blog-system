@@ -82,12 +82,12 @@ class PostMyListApiTest {
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + ownerToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.posts[0].id").value(ownPrivateId))
-                .andExpect(jsonPath("$.posts[0].visibility").value("PRIVATE"))
-                .andExpect(jsonPath("$.posts[0].authorProfileImageUrl").value(nullValue()))
-                .andExpect(jsonPath("$.posts[0].content").doesNotExist())
-                .andExpect(jsonPath("$.posts[1].id").value(ownPublicId))
-                .andExpect(jsonPath("$.posts[1].visibility").value("PUBLIC"))
+                .andExpect(jsonPath("$.items[0].id").value(ownPrivateId))
+                .andExpect(jsonPath("$.items[0].visibility").value("PRIVATE"))
+                .andExpect(jsonPath("$.items[0].authorProfileImageUrl").value(nullValue()))
+                .andExpect(jsonPath("$.items[0].content").doesNotExist())
+                .andExpect(jsonPath("$.items[1].id").value(ownPublicId))
+                .andExpect(jsonPath("$.items[1].visibility").value("PUBLIC"))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
 
         mockMvc.perform(
@@ -96,8 +96,8 @@ class PostMyListApiTest {
                                 .param("visibility", "PRIVATE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.posts[0].id").value(ownPrivateId))
-                .andExpect(jsonPath("$.posts[0].visibility").value("PRIVATE"));
+                .andExpect(jsonPath("$.items[0].id").value(ownPrivateId))
+                .andExpect(jsonPath("$.items[0].visibility").value("PRIVATE"));
 
         mockMvc.perform(
                         get("/api/v1/posts/me")
@@ -105,7 +105,7 @@ class PostMyListApiTest {
                                 .param("visibility", "PUBLIC"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.posts[0].id").value(ownPublicId));
+                .andExpect(jsonPath("$.items[0].id").value(ownPublicId));
     }
 
     @Test

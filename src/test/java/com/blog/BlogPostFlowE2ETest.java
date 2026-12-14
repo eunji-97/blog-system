@@ -121,7 +121,7 @@ class BlogPostFlowE2ETest {
                                 .param("visibility", "PRIVATE"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.posts[0].id").value(privatePostId));
+                .andExpect(jsonPath("$.items[0].id").value(privatePostId));
 
         assertForbiddenMutationStateless(otherToken, publicPostId);
 
@@ -268,10 +268,10 @@ class BlogPostFlowE2ETest {
                 mockMvc.perform(get("/api/v1/posts"))
                         .andExpect(status().isOk())
                         .andExpect(jsonPath("$.totalElements").value(expectedTotal))
-                        .andExpect(jsonPath("$.posts[0].id").value(expectedFirstId))
+                        .andExpect(jsonPath("$.items[0].id").value(expectedFirstId))
                         .andExpect(
-                                jsonPath("$.posts[0].authorNickname").value(expectedAuthorNickname))
-                        .andExpect(jsonPath("$.posts[0].content").doesNotExist())
+                                jsonPath("$.items[0].authorNickname").value(expectedAuthorNickname))
+                        .andExpect(jsonPath("$.items[0].content").doesNotExist())
                         .andExpect(content().string(not(containsString(forbiddenEmail))))
                         .andExpect(cookie().doesNotExist("JSESSIONID"))
                         .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))

@@ -113,7 +113,7 @@ class PostMutationApiTest {
         mockMvc.perform(get("/api/v1/posts"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.posts[0].id").value(postId));
+                .andExpect(jsonPath("$.items[0].id").value(postId));
     }
 
     @Test

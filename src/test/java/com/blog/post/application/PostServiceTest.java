@@ -8,6 +8,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
+import com.blog.common.application.PageResult;
 import com.blog.common.exception.ErrorCategory;
 import com.blog.member.domain.Email;
 import com.blog.member.domain.Member;
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -53,6 +55,7 @@ class PostServiceTest {
 
     @Mock private PostRepository postRepository;
     @Mock private MemberRepository memberRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
 
     private PostService postService;
 
@@ -60,7 +63,10 @@ class PostServiceTest {
     void setUp() {
         postService =
                 new PostService(
-                        postRepository, memberRepository, Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
+                        postRepository,
+                        memberRepository,
+                        eventPublisher,
+                        Clock.fixed(FIXED_NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -192,9 +198,9 @@ class PostServiceTest {
                                 any(Pageable.class)))
                 .willReturn(emptyPage);
 
-        PostPageResult emptyResult = postService.findPublicPosts(0, 1);
+        PageResult<PostSummaryResult> emptyResult = postService.findPublicPosts(0, 1);
 
-        assertThat(emptyResult.posts()).isEmpty();
+        assertThat(emptyResult.items()).isEmpty();
         assertThat(emptyResult.page()).isZero();
         assertThat(emptyResult.size()).isEqualTo(1);
         assertThat(emptyResult.totalElements()).isZero();
@@ -222,15 +228,15 @@ class PostServiceTest {
         given(memberRepository.findAllById(Set.of(10L, 20L, 30L)))
                 .willReturn(List.of(activeAuthor, withdrawnAuthor));
 
-        PostPageResult result = postService.findPublicPosts(0, 100);
+        PageResult<PostSummaryResult> result = postService.findPublicPosts(0, 100);
 
-        assertThat(result.posts())
+        assertThat(result.items())
                 .extracting(PostSummaryResult::authorNickname)
                 .containsExactly(
                         "활성회원1",
                         PostService.WITHDRAWN_AUTHOR_NICKNAME,
                         PostService.WITHDRAWN_AUTHOR_NICKNAME);
-        assertThat(result.posts())
+        assertThat(result.items())
                 .extracting(PostSummaryResult::authorProfileImageUrl)
                 .containsExactly("/api/v1/profile-images/" + activeKey.value(), null, null);
         assertThat(result.totalElements()).isEqualTo(101L);
@@ -257,14 +263,15 @@ class PostServiceTest {
                                 any(Pageable.class)))
                 .willReturn(page);
 
-        PostPageResult allMine = postService.findMyPosts(10L, 0, 20, null);
-        PostPageResult filtered = postService.findMyPosts(10L, 0, 20, PostVisibility.PRIVATE);
+        PageResult<PostSummaryResult> allMine = postService.findMyPosts(10L, 0, 20, null);
+        PageResult<PostSummaryResult> filtered =
+                postService.findMyPosts(10L, 0, 20, PostVisibility.PRIVATE);
 
-        assertThat(allMine.posts()).hasSize(1);
-        assertThat(allMine.posts().getFirst().authorNickname()).isEqualTo("작성자1");
-        assertThat(allMine.posts().getFirst().authorProfileImageUrl()).isNull();
-        assertThat(filtered.posts()).hasSize(1);
-        assertThat(filtered.posts().getFirst().visibility()).isEqualTo(PostVisibility.PRIVATE);
+        assertThat(allMine.items()).hasSize(1);
+        assertThat(allMine.items().getFirst().authorNickname()).isEqualTo("작성자1");
+        assertThat(allMine.items().getFirst().authorProfileImageUrl()).isNull();
+        assertThat(filtered.items()).hasSize(1);
+        assertThat(filtered.items().getFirst().visibility()).isEqualTo(PostVisibility.PRIVATE);
 
         assertThatThrownBy(() -> postService.findPublicPosts(-1, 20))
                 .isInstanceOf(PostDomainException.class)

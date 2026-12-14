@@ -34,11 +34,16 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@WebMvcTest(controllers = SecurityFilterTest.SecurityTestController.class)
+@WebMvcTest(
+        controllers = {
+            SecurityFilterTest.SecurityTestController.class,
+            SecurityFilterTest.ContentSecurityTestController.class
+        })
 @Import({
     SecurityConfig.class,
     JwtTokenProvider.class,
-    SecurityFilterTest.SecurityTestController.class
+    SecurityFilterTest.SecurityTestController.class,
+    SecurityFilterTest.ContentSecurityTestController.class
 })
 @EnableConfigurationProperties(JwtProperties.class)
 class SecurityFilterTest {
@@ -105,6 +110,11 @@ class SecurityFilterTest {
                 .andExpect(content().string("post:1"))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
 
+        mockMvc.perform(get("/api/v1/posts/1/comments"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("comments:1"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
+
         mockMvc.perform(get("/api/v1/profile-images/sample.png"))
                 .andExpect(status().isOk())
                 .andExpect(content().string("image:sample.png"))
@@ -134,6 +144,11 @@ class SecurityFilterTest {
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
 
         mockMvc.perform(get("/api/v1/posts/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(AuthErrorCode.AUTHENTICATION_REQUIRED.name()))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(post("/api/v1/posts/1/comments"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(AuthErrorCode.AUTHENTICATION_REQUIRED.name()))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
@@ -228,6 +243,10 @@ class SecurityFilterTest {
         String me(@AuthenticationPrincipal Long memberId) {
             return "member:" + memberId;
         }
+    }
+
+    @RestController
+    static class ContentSecurityTestController {
 
         @GetMapping("/posts")
         String posts() {
@@ -242,6 +261,16 @@ class SecurityFilterTest {
         @GetMapping("/posts/{postId}")
         String post(@PathVariable Long postId) {
             return "post:" + postId;
+        }
+
+        @GetMapping("/posts/{postId}/comments")
+        String comments(@PathVariable Long postId) {
+            return "comments:" + postId;
+        }
+
+        @PostMapping("/posts/{postId}/comments")
+        String createComment(@PathVariable Long postId) {
+            return "created-comment:" + postId;
         }
 
         @GetMapping("/profile-images/{fileName}")

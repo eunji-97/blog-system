@@ -52,6 +52,7 @@ public class SecurityConfig {
                                         HttpMethod.GET,
                                         API_V1_PREFIX + "/posts",
                                         API_V1_PREFIX + "/posts/*",
+                                        API_V1_PREFIX + "/posts/*/comments",
                                         API_V1_PREFIX + "/profile-images/*")
                                 .permitAll()
                                 .anyRequest()

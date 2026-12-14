@@ -238,9 +238,9 @@ class MemberProfileImageFlowE2ETest {
         MvcResult listResult =
                 mockMvc.perform(get("/api/v1/posts"))
                         .andExpect(status().isOk())
-                        .andExpect(jsonPath("$.posts[0].id").value(postId))
-                        .andExpect(jsonPath("$.posts[0].authorNickname").value(expectedNickname))
-                        .andExpect(jsonPath("$.posts[0].authorProfileImageUrl").value(imageMatcher))
+                        .andExpect(jsonPath("$.items[0].id").value(postId))
+                        .andExpect(jsonPath("$.items[0].authorNickname").value(expectedNickname))
+                        .andExpect(jsonPath("$.items[0].authorProfileImageUrl").value(imageMatcher))
                         .andExpect(content().string(not(containsString(forbiddenEmail))))
                         .andExpect(cookie().doesNotExist("JSESSIONID"))
                         .andExpect(header().doesNotExist(HttpHeaders.SET_COOKIE))
