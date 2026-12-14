@@ -20,9 +20,9 @@
 ## 2. 검증 가능한 인수 조건 (AC79–AC93)
 
 ### 2.1 프로필 이미지 업로드·교체 (`PUT /api/v1/members/me/profile-image`)
-- **AC79**: 시스템은 유효한 Bearer 액세스 토큰과 5MB(5,242,880바이트) 이하의 유효한 `JPEG`, `PNG`, 또는 `WEBP` 파일(`file` 파트)로 업로드 요청을 수신하면 서버 생성 UUID 파일 키로 이미지를 저장하고 회원 정보를 갱신한 뒤 HTTP 상태 코드 `200 OK`와 `/api/v1/profile-images/{fileName}` 형식의 `profileImageUrl`을 포함한 `MemberResponse`를 반환해야 합니다 (**MUST**).
+- **AC79**: 시스템은 유효한 Bearer 액세스 토큰과 5MB(5,242,880바이트) 이하이며 가로·세로 각 `1px` 이상 `4,096px` 이하로 실제 디코딩 가능한 `JPEG`, `PNG`, 또는 `WEBP` 파일(`file` 파트)로 업로드 요청을 수신하면 서버 생성 UUID 파일 키로 이미지를 저장하고 회원 정보를 갱신한 뒤 HTTP 상태 코드 `200 OK`와 `/api/v1/profile-images/{fileName}` 형식의 `profileImageUrl`을 포함한 `MemberResponse`를 반환해야 합니다 (**MUST**).
 - **AC80**: 시스템은 이미 프로필 이미지가 등록된 회원이 새 이미지를 업로드하여 교체하면 새 파일로 갱신하고 트랜잭션 커밋 이후 기존 저장 파일을 저장소에서 삭제해야 합니다 (**MUST**).
-- **AC81**: 시스템은 `file` 파트가 누락되었거나 빈 파일(0바이트)이거나 허용 포맷(`JPEG`/`PNG`/`WEBP`)이 아니거나 실제 매직 바이트가 위조되었거나 `Content-Type`과 매직 바이트가 불일치하는 업로드 요청을 수신하면 HTTP 상태 코드 `400 Bad Request`로 거절해야 합니다 (**MUST**).
+- **AC81**: 시스템은 `file` 파트가 누락되었거나 빈 파일(0바이트)이거나 허용 포맷(`JPEG`/`PNG`/`WEBP`)이 아니거나 실제 매직 바이트가 위조되었거나 `Content-Type`과 매직 바이트가 불일치하거나 실제 이미지로 디코딩할 수 없거나 가로·세로 해상도가 `4,096px`을 초과하는(픽셀 폭탄) 업로드 요청을 수신하면 HTTP 상태 코드 `400 Bad Request`로 거절해야 합니다 (**MUST**).
 - **AC82**: 시스템은 파일 크기가 5MB(5,242,880바이트)를 초과하는 업로드 요청을 수신하면 HTTP 상태 코드 `413` 표준 오류 JSON으로 거절해야 합니다 (**MUST**).
 - **AC83**: 시스템은 `Authorization` 헤더가 누락되었거나 무효한 토큰으로 업로드 요청을 수신하면 HTTP 상태 코드 `401 Unauthorized`로, 인증된 회원이 활성 회원으로 존재하지 않으면 HTTP 상태 코드 `404 Not Found`(`MEMBER_NOT_FOUND`)로 거절해야 합니다 (**MUST**).
 

@@ -23,7 +23,7 @@
 ## 2. 비즈니스 불변식 (규칙 R41–R47)
 
 ### 이미지 형식, 용량 및 안전한 파일 키 (`ProfileImageType` / `ProfileImageKey`)
-- **R41 (허용 이미지 형식 및 매직 바이트 검증)**: 시스템은 `JPEG`, `PNG`, `WEBP` 3가지 형식의 이미지 파일만 프로필 이미지로 허용해야 합니다 (**MUST**). 시스템은 업로드 바이트의 실제 매직 바이트 시그니처(`JPEG`: `FF D8 FF`, `PNG`: `89 50 4E 47 0D 0A 1A 0A`, `WEBP`: `RIFF`+`WEBP`)를 검증하여 확장자나 `Content-Type`이 위조된 파일을 거절해야 합니다 (**MUST**). 시스템은 요청에 선언된 `Content-Type`이 실제 매직 바이트로 판별된 형식과 불일치하면 요청을 거절해야 합니다 (**MUST**).
+- **R41 (허용 이미지 형식, 매직 바이트, 해상도 제한 및 실제 디코딩 검증)**: 시스템은 `JPEG`, `PNG`, `WEBP` 3가지 형식의 이미지 파일만 프로필 이미지로 허용해야 합니다 (**MUST**). 시스템은 업로드 바이트의 실제 매직 바이트 시그니처(`JPEG`: `FF D8 FF`, `PNG`: `89 50 4E 47 0D 0A 1A 0A`, `WEBP`: `RIFF`+`WEBP`)를 검증하고, 요청에 선언된 `Content-Type`이 실제 매직 바이트로 판별된 형식과 불일치하면 요청을 거절해야 합니다 (**MUST**). 시스템은 이미지 픽셀 버퍼를 메모리에 할당하기 전에 이미지 헤더 메타데이터로 가로·세로 해상도를 먼저 검사하여 각 축이 `1px` 이상 `4,096px` 이하(최대 `16,777,216`픽셀)인 경우에만 허용해야 합니다 (**MUST**). 시스템은 해상도 검증을 통과한 파일에 대해 이미지 라이브러리(`ImageIO` + `TwelveMonkeys WebP`)로 실제 디코딩을 수행하여 손상·절단·위조된 파일을 거절해야 합니다 (**MUST**).
 - **R42 (프로필 이미지 용량 제한)**: 시스템은 업로드된 프로필 이미지 파일이 비어 있는 경우(0바이트) 요청을 거절해야 합니다 (**MUST**). 시스템은 프로필 이미지 파일 크기를 5MB(5,242,880바이트) 이하로 제한해야 합니다 (**MUST**).
 - **R43 (UUID 파일 키 및 경로 탐색 차단)**: 시스템은 클라이언트가 전달한 원본 파일명을 저장 경로에 절대 사용해서는 안 됩니다 (**MUST NOT**). 시스템은 소문자 UUID v4와 허용 확장자(`.jpg`, `.png`, `.webp`) 조합만 `ProfileImageKey`로 허용하여 경로 탐색(`../`, 경로 구분자, 제어 문자)을 원천 차단해야 합니다 (**MUST**).
 
@@ -39,7 +39,7 @@
 
 | 규칙 ID | 요약 | 1차 강제 위치 (도메인 / 앱) | 2차 강제 위치 (경계 / DB) | 검증 테스트 위치 |
 | :--- | :--- | :--- | :--- | :--- |
-| **R41** | `JPEG`/`PNG`/`WEBP` 매직 바이트 및 `Content-Type` 일치 검증 | `ProfileImageType.detect(byte[])`, `ProfileImageValidator.validate()` | 멀티파트 요청 수신 경계 | `ProfileImageValidatorTest`, `ProfileImageApiTest` |
+| **R41** | `JPEG`/`PNG`/`WEBP` 매직 바이트, `Content-Type` 일치, 헤더 해상도(`1~4,096px`) 선검증 및 실제 디코딩 검증 | `ProfileImageType.detect(byte[])`, `ProfileImageValidator.validate()` (`ImageReader` 2단계 검증) | 멀티파트 요청 수신 경계 | `ProfileImageValidatorTest`, `ProfileImageApiTest` |
 | **R42** | 0바이트 거절 및 최대 5MB(5,242,880바이트) 제한 | `ProfileImageValidator.validate()` | Spring Multipart 크기 제한 및 `GlobalExceptionHandler` `413` 매핑 | `ProfileImageValidatorTest`, `GlobalExceptionHandlerTest`, `ProfileImageApiTest` |
 | **R43** | UUID 파일 키 정규식 및 경로 탐색 차단 | `ProfileImageKey` 값 객체 생성자 | `LocalProfileImageStorage` 정규화 경로 접두사(`startsWith`) 검증 | `ProfileImageKeyTest`, `LocalProfileImageStorageTest`, `ProfileImageApiTest` |
 | **R44** | 활성 회원 전용 변경 및 미등록 삭제 멱등성 | `Member.changeProfileImage()`, `Member.removeProfileImage()`, `MemberService` | `MemberRepository.findByIdAndStatus(..., ACTIVE)` | `MemberTest`, `MemberProfileImageServiceTest`, `ProfileImageApiTest` |

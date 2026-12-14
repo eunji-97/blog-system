@@ -18,6 +18,7 @@ import com.blog.member.domain.PasswordHash;
 import com.blog.member.domain.ProfileImageKey;
 import com.blog.member.domain.ProfileImageType;
 import com.blog.member.infrastructure.MemberRepository;
+import com.blog.support.TestImages;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -36,10 +37,8 @@ class MemberProfileImageServiceTest {
 
     private static final String HASH = "$2a$10$exampleBcryptHashStringValue1234567890123456789012";
     private static final Instant FIXED_NOW = Instant.parse("2026-12-14T02:30:00Z");
-    private static final byte[] PNG_BYTES = {
-        (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01
-    };
-    private static final byte[] JPEG_BYTES = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x02};
+    private static final byte[] PNG_BYTES = TestImages.validPng();
+    private static final byte[] JPEG_BYTES = TestImages.validJpeg();
 
     @Mock private MemberRepository memberRepository;
     @Mock private PasswordEncoder passwordEncoder;

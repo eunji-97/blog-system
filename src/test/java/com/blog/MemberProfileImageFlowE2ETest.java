@@ -24,6 +24,7 @@ import com.blog.post.application.PostService;
 import com.blog.post.domain.PostVisibility;
 import com.blog.post.infrastructure.PostRepository;
 import com.blog.post.web.request.CreatePostRequest;
+import com.blog.support.TestImages;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,10 +42,8 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class MemberProfileImageFlowE2ETest {
 
-    private static final byte[] PNG_BYTES = {
-        (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x11, 0x22
-    };
-    private static final byte[] JPEG_BYTES = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x33};
+    private static final byte[] PNG_BYTES = TestImages.validPng();
+    private static final byte[] JPEG_BYTES = TestImages.validJpeg();
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;

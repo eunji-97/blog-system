@@ -10,7 +10,7 @@
 ## 2. 채택한 대안
 - 시스템은 `com.blog.member.application.ProfileImageStorage` 인터페이스를 정의하고 1차 구현체로 로컬 디스크 기반 `LocalProfileImageStorage`를 제공해야 합니다 (**MUST**).
 - 시스템은 저장 디렉터리 경로를 `storage.profile-image.root-dir` 프로퍼티로 외부 주입하고, 자동화 테스트(`test` 프로파일)에서는 격리된 임시 디렉터리를 사용해야 합니다 (**MUST**).
-- 시스템은 업로드 파일에 대해 확장자나 `Content-Type`만 신뢰하지 않고 5MB(5,242,880바이트) 이하 용량 제한과 실제 바이트 시그니처(매직 바이트: `JPEG`, `PNG`, `WEBP`) 일치 검증을 수행해야 합니다 (**MUST**).
+- 시스템은 업로드 파일에 대해 확장자나 `Content-Type`만 신뢰하지 않고 5MB(5,242,880바이트) 이하 용량 제한, 실제 바이트 시그니처(매직 바이트: `JPEG`, `PNG`, `WEBP`) 일치 검증, `ImageIO` + `TwelveMonkeys ImageIO WebP`(`3.15.3`) `ImageReader` 기반의 1단계 헤더 해상도 선검증(가로·세로 각 `1px`~`4,096px`, 최대 `16,777,216`픽셀)과 2단계 실제 디코딩 검증을 순서대로 수행해야 합니다 (**MUST**).
 - 시스템은 원본 파일명을 폐기하고 서버 생성 UUID v4 + 정규화 확장자 조합의 `ProfileImageKey` 값 객체만 DB(`members.profile_image_key`)와 파일 시스템 경로에 사용해야 합니다 (**MUST**).
 - 시스템은 `PUT /api/v1/members/me/profile-image`(업로드·교체), `DELETE /api/v1/members/me/profile-image`(삭제), `GET /api/v1/profile-images/{fileName}`(공개 조회, `SecurityConfig` `permitAll`) API를 제공해야 합니다 (**MUST**).
 - 시스템은 기존 파일 삭제를 `ProfileImageDeletedEvent` + `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`으로, DB 롤백 시 신규 업로드 파일 정리를 `ProfileImageStoredEvent` + `@TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)`으로 처리해야 합니다 (**MUST**).

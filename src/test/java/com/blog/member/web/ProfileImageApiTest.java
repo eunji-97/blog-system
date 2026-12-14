@@ -25,6 +25,7 @@ import com.blog.member.domain.ProfileImageValidator;
 import com.blog.member.infrastructure.MemberRepository;
 import com.blog.member.web.request.RegisterMemberRequest;
 import com.blog.member.web.request.WithdrawMemberRequest;
+import com.blog.support.TestImages;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,13 +43,9 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class ProfileImageApiTest {
 
-    private static final byte[] PNG_BYTES = {
-        (byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01, 0x02
-    };
-    private static final byte[] JPEG_BYTES = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x10};
-    private static final byte[] WEBP_BYTES = {
-        'R', 'I', 'F', 'F', 0x24, 0x00, 0x00, 0x00, 'W', 'E', 'B', 'P', 0x56
-    };
+    private static final byte[] PNG_BYTES = TestImages.validPng();
+    private static final byte[] JPEG_BYTES = TestImages.validJpeg();
+    private static final byte[] WEBP_BYTES = TestImages.validWebp();
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;
@@ -182,6 +179,32 @@ class ProfileImageApiTest {
         mockMvc.perform(
                         multipart(HttpMethod.PUT, "/api/v1/members/me/profile-image")
                                 .file(mismatched)
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(MemberErrorCode.INVALID_PROFILE_IMAGE.name()));
+
+        MockMultipartFile corruptedPng =
+                new MockMultipartFile(
+                        "file",
+                        "corrupt.png",
+                        "image/png",
+                        new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x01});
+        mockMvc.perform(
+                        multipart(HttpMethod.PUT, "/api/v1/members/me/profile-image")
+                                .file(corruptedPng)
+                                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(MemberErrorCode.INVALID_PROFILE_IMAGE.name()));
+
+        MockMultipartFile pixelBomb =
+                new MockMultipartFile(
+                        "file",
+                        "bomb.png",
+                        "image/png",
+                        TestImages.pngWithPatchedDimensions(50_000, 50_000));
+        mockMvc.perform(
+                        multipart(HttpMethod.PUT, "/api/v1/members/me/profile-image")
+                                .file(pixelBomb)
                                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value(MemberErrorCode.INVALID_PROFILE_IMAGE.name()));

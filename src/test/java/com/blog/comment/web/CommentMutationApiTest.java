@@ -29,6 +29,7 @@ import com.blog.member.web.request.WithdrawMemberRequest;
 import com.blog.post.domain.PostVisibility;
 import com.blog.post.infrastructure.PostRepository;
 import com.blog.post.web.request.CreatePostRequest;
+import com.blog.support.TestImages;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,8 +46,7 @@ import tools.jackson.databind.ObjectMapper;
 @AutoConfigureMockMvc
 class CommentMutationApiTest {
 
-    private static final byte[] PNG_BYTES =
-            new byte[] {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+    private static final byte[] PNG_BYTES = TestImages.validPng();
 
     private final MockMvc mockMvc;
     private final ObjectMapper objectMapper;

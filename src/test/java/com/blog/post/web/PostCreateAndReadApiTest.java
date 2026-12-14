@@ -26,6 +26,7 @@ import com.blog.post.domain.PostErrorCode;
 import com.blog.post.domain.PostVisibility;
 import com.blog.post.infrastructure.PostRepository;
 import com.blog.post.web.request.CreatePostRequest;
+import com.blog.support.TestImages;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -160,7 +161,7 @@ class PostCreateAndReadApiTest {
     void readsPublicPostWithoutAuthAndDisplaysWithdrawnAuthorLabel() throws Exception {
         Member author = registerAndLoad("author@blog.com", "Strong1!", "작성자1");
         String token = jwtTokenProvider.createAccessToken(author.getId());
-        byte[] pngBytes = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A};
+        byte[] pngBytes = TestImages.validPng();
         String profileImageUrl =
                 objectMapper
                         .readTree(
