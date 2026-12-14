@@ -30,6 +30,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -93,6 +94,16 @@ class SecurityFilterTest {
         mockMvc.perform(post("/api/v1/auth/logout"))
                 .andExpect(status().isNoContent())
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(get("/api/v1/posts"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("posts"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(get("/api/v1/posts/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string("post:1"))
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
     }
 
     @Test
@@ -115,6 +126,11 @@ class SecurityFilterTest {
                 .andExpect(jsonPath("$.code").value(AuthErrorCode.AUTHENTICATION_REQUIRED.name()))
                 .andExpect(jsonPath("$.message").value("인증이 필요합니다."))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty())
+                .andExpect(cookie().doesNotExist("JSESSIONID"));
+
+        mockMvc.perform(get("/api/v1/posts/me"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(AuthErrorCode.AUTHENTICATION_REQUIRED.name()))
                 .andExpect(cookie().doesNotExist("JSESSIONID"));
     }
 
@@ -183,29 +199,44 @@ class SecurityFilterTest {
     @RestController
     static class SecurityTestController {
 
-        @PostMapping("/api/v1/members")
+        @PostMapping("/members")
         String register() {
             return "registered";
         }
 
-        @PostMapping("/api/v1/auth/login")
+        @PostMapping("/auth/login")
         String login() {
             return "logged-in";
         }
 
-        @PostMapping("/api/v1/auth/refresh")
+        @PostMapping("/auth/refresh")
         String refresh() {
             return "refreshed";
         }
 
-        @PostMapping("/api/v1/auth/logout")
+        @PostMapping("/auth/logout")
         ResponseEntity<Void> logout() {
             return ResponseEntity.noContent().build();
         }
 
-        @GetMapping("/api/v1/members/me")
+        @GetMapping("/members/me")
         String me(@AuthenticationPrincipal Long memberId) {
             return "member:" + memberId;
+        }
+
+        @GetMapping("/posts")
+        String posts() {
+            return "posts";
+        }
+
+        @GetMapping("/posts/me")
+        String myPosts(@AuthenticationPrincipal Long memberId) {
+            return "my-posts:" + memberId;
+        }
+
+        @GetMapping("/posts/{postId}")
+        String post(@PathVariable Long postId) {
+            return "post:" + postId;
         }
     }
 }

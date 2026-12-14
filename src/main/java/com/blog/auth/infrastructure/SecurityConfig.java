@@ -1,5 +1,7 @@
 package com.blog.auth.infrastructure;
 
+import static com.blog.common.config.WebMvcConfig.API_V1_PREFIX;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -39,10 +41,17 @@ public class SecurityConfig {
                         authorize
                                 .requestMatchers(
                                         HttpMethod.POST,
-                                        "/api/v1/members",
-                                        "/api/v1/auth/login",
-                                        "/api/v1/auth/refresh",
-                                        "/api/v1/auth/logout")
+                                        API_V1_PREFIX + "/members",
+                                        API_V1_PREFIX + "/auth/login",
+                                        API_V1_PREFIX + "/auth/refresh",
+                                        API_V1_PREFIX + "/auth/logout")
+                                .permitAll()
+                                .requestMatchers(HttpMethod.GET, API_V1_PREFIX + "/posts/me")
+                                .authenticated()
+                                .requestMatchers(
+                                        HttpMethod.GET,
+                                        API_V1_PREFIX + "/posts",
+                                        API_V1_PREFIX + "/posts/*")
                                 .permitAll()
                                 .anyRequest()
                                 .authenticated())

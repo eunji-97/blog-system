@@ -22,11 +22,13 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
+import org.springframework.stereotype.Controller;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseBody;
 
 @WebMvcTest(controllers = GlobalExceptionHandlerTest.TestController.class)
 @Import({GlobalExceptionHandler.class, GlobalExceptionHandlerTest.TestController.class})
@@ -73,6 +75,15 @@ class GlobalExceptionHandlerTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("MEMBER_NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("회원을 찾을 수 없습니다."))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
+    @Test
+    void handlesForbiddenBusinessException() throws Exception {
+        mockMvc.perform(get("/test-errors/forbidden"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("POST_ACCESS_DENIED"))
+                .andExpect(jsonPath("$.message").value("게시물에 대한 권한이 없습니다."))
                 .andExpect(jsonPath("$.timestamp").isNotEmpty());
     }
 
@@ -124,7 +135,16 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString("internal-db-secret"))));
     }
 
-    @RestController
+    @Test
+    void handlesTypeMismatchAsBadRequest() throws Exception {
+        mockMvc.perform(get("/test-errors/type/not-a-number"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(CommonErrorCode.INVALID_INPUT.name()))
+                .andExpect(jsonPath("$.timestamp").isNotEmpty());
+    }
+
+    @Controller
+    @ResponseBody
     static class TestController {
 
         @GetMapping("/test-errors/domain")
@@ -152,6 +172,12 @@ class GlobalExceptionHandlerTest {
                     "MEMBER_NOT_FOUND", ErrorCategory.NOT_FOUND, "회원을 찾을 수 없습니다.");
         }
 
+        @GetMapping("/test-errors/forbidden")
+        void throwForbidden() {
+            throw new BusinessException(
+                    "POST_ACCESS_DENIED", ErrorCategory.FORBIDDEN, "게시물에 대한 권한이 없습니다.");
+        }
+
         @PostMapping("/test-errors/validation")
         void validate(@Valid @RequestBody ValidationRequest request) {
             // Validation endpoint for testing MethodArgumentNotValidException
@@ -165,6 +191,11 @@ class GlobalExceptionHandlerTest {
         @GetMapping("/test-errors/unexpected")
         void throwUnexpected() {
             throw new IllegalStateException("internal-db-secret failure");
+        }
+
+        @GetMapping("/test-errors/type/{id}")
+        String typeChecked(@PathVariable Long id) {
+            return String.valueOf(id);
         }
     }
 

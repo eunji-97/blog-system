@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explain Diff — blog-system 게시물 CRUD (PUBLIC/PRIVATE · 소프트 삭제 · 페이지네이션 · /api/v1 공통화)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #162033;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.14);
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #f87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --purple: #c084fc;
+      --purple-bg: rgba(192, 132, 252, 0.14);
+      --code-bg: #0b1120;
+      --radius: 12px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.68;
+    }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(15, 23, 42, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 0.98rem; color: #fff; }
+    .brand-badge {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--green-bg);
+      color: var(--green);
+      border: 1px solid rgba(34, 197, 94, 0.4);
+    }
+    .nav-links { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.88rem;
+      padding: 5px 10px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .nav-links a:hover { color: #fff; background: var(--surface); }
+    .quiz-pill {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--accent);
+    }
+    .progress-wrap { width: 100%; height: 3px; background: var(--surface); }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--accent), var(--purple));
+      transition: width 0.15s ease;
+    }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 28px 20px 80px; }
+    .hero {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(192, 132, 252, 0.14));
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 28px;
+    }
+    .hero h1 { margin: 0 0 10px; font-size: 1.62rem; color: #fff; line-height: 1.3; }
+    .hero p { margin: 0 0 18px; color: var(--muted); font-size: 0.98rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; }
+    .kpi { background: rgba(15, 23, 42, 0.72); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .kpi-label { font-size: 0.76rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-value { font-family: var(--mono); font-size: 1.2rem; font-weight: 700; margin-top: 4px; color: #fff; }
+    .kpi-value .plus { color: var(--green); }
+    .kpi-value .minus { color: var(--red); }
+
+    section { margin-top: 34px; scroll-margin-top: 84px; }
+    .section-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 10px;
+    }
+    .step-tag {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+    }
+    .section-header h2 { margin: 0; font-size: 1.35rem; color: #fff; }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .card h3 { margin: 0 0 10px; font-size: 1.08rem; color: #fff; }
+    .card p { margin: 0 0 12px; }
+    .card p:last-child { margin-bottom: 0; }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 14px; }
+    .badge {
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .badge.info { color: var(--accent); border-color: rgba(56, 189, 248, 0.35); background: var(--accent-soft); }
+    .badge.good { color: var(--green); border-color: rgba(34, 197, 94, 0.35); background: var(--green-bg); }
+    .badge.warn { color: var(--amber); border-color: rgba(251, 191, 36, 0.35); background: var(--amber-bg); }
+    .badge.purple { color: var(--purple); border-color: rgba(192, 132, 252, 0.35); background: var(--purple-bg); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin-top: 8px; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { color: var(--muted); font-weight: 600; font-size: 0.82rem; background: var(--surface-2); }
+    td code, p code, li code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: var(--code-bg);
+      padding: 2px 6px;
+      border-radius: 5px;
+      color: #bae6fd;
+    }
+    .stat-plus { color: var(--green); font-family: var(--mono); font-weight: 600; }
+    .stat-minus { color: var(--red); font-family: var(--mono); font-weight: 600; }
+
+    .diagram-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      overflow-x: auto;
+      margin: 14px 0;
+    }
+    .diagram-caption { font-size: 0.84rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+    .walk-block {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 18px;
+      scroll-margin-top: 84px;
+    }
+    .walk-title {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .walk-title h3 { margin: 0; font-size: 1.1rem; color: #fff; }
+    .file-chip {
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--accent);
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      padding: 3px 9px;
+      border-radius: 6px;
+    }
+
+    .diff-box {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 0;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.82rem;
+      line-height: 1.55;
+      margin: 12px 0;
+    }
+    .diff-line { display: block; padding: 0 14px; white-space: pre; }
+    .diff-add { background: rgba(34, 197, 94, 0.14); color: #86efac; }
+    .diff-del { background: rgba(248, 113, 113, 0.15); color: #fca5a5; }
+    .diff-hunk { color: var(--accent); background: rgba(56, 189, 248, 0.08); margin: 4px 0; }
+    .diff-ctx { color: #cbd5e1; }
+
+    .callout {
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-top: 12px;
+      font-size: 0.92rem;
+      border-left: 4px solid var(--accent);
+      background: var(--surface-2);
+    }
+    .callout.warn { border-left-color: var(--amber); background: rgba(251, 191, 36, 0.08); }
+    .callout.sec { border-left-color: var(--purple); background: rgba(192, 132, 252, 0.08); }
+    .callout.good { border-left-color: var(--green); background: rgba(34, 197, 94, 0.08); }
+    .callout-title { font-weight: 700; margin-bottom: 4px; color: #fff; }
+
+    .quiz-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    .quiz-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .quiz-num { font-family: var(--mono); font-weight: 700; color: var(--accent); font-size: 0.86rem; }
+    .quiz-aspect {
+      font-size: 0.78rem;
+      color: var(--purple);
+      background: var(--purple-bg);
+      padding: 2px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(192, 132, 252, 0.35);
+    }
+    .quiz-q { font-size: 1.02rem; font-weight: 600; color: #fff; margin: 0 0 12px; }
+    .options { display: grid; gap: 8px; }
+    .opt-label {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .opt-label:hover { border-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .opt-label input { margin-top: 4px; accent-color: var(--accent); }
+    .opt-label.correct-choice { border-color: var(--green); background: var(--green-bg); }
+    .opt-label.wrong-choice { border-color: var(--red); background: var(--red-bg); }
+
+    .quiz-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; }
+    .btn {
+      font-family: var(--sans);
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding: 8px 15px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .btn-primary { background: var(--accent); color: #0f172a; }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-secondary { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+    .btn-secondary:hover { border-color: var(--accent); color: #fff; }
+
+    .feedback {
+      display: none;
+      margin-top: 12px;
+      padding: 12px 14px;
+      border-radius: 9px;
+      font-size: 0.91rem;
+      border: 1px solid var(--border);
+    }
+    .feedback.show { display: block; }
+    .feedback.ok { background: var(--green-bg); border-color: rgba(34, 197, 94, 0.45); }
+    .feedback.ng { background: var(--red-bg); border-color: rgba(248, 113, 113, 0.45); }
+    .feedback a { color: var(--accent); font-weight: 600; }
+
+    .gate-banner {
+      display: none;
+      border-radius: 14px;
+      padding: 22px;
+      margin-top: 20px;
+      border: 2px solid var(--border);
+    }
+    .gate-banner.show { display: block; }
+    .gate-banner.pass { background: rgba(34, 197, 94, 0.12); border-color: var(--green); }
+    .gate-banner.hold { background: rgba(251, 191, 36, 0.12); border-color: var(--amber); }
+    .gate-banner h3 { margin: 0 0 8px; font-size: 1.25rem; color: #fff; }
+    .gate-banner ul { margin: 10px 0 0; padding-left: 20px; }
+    .gate-banner a { color: var(--accent); font-weight: 600; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+    ul { padding-left: 20px; margin: 8px 0; }
+    li { margin-bottom: 6px; }
+    footer {
+      margin-top: 50px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.84rem;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-badge">EXPLAIN-DIFF</span>
+        <span>blog-system · 게시물 CRUD &amp; /api/v1 공통화 (Phase 0–4)</span>
+      </div>
+      <nav class="nav-links" aria-label="문서 목차">
+        <a href="#context">1. 맥락</a>
+        <a href="#intuition">2. 직관</a>
+        <a href="#walkthrough">3. 해설</a>
+        <a href="#quiz">4. PR 게이트 퀴즈</a>
+        <span id="quiz-pill" class="quiz-pill">퀴즈 0/5 완료</span>
+      </nav>
+    </div>
+    <div class="progress-wrap"><div id="progress-bar" class="progress-bar"></div></div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>블로그 게시물 CRUD: PUBLIC/PRIVATE 공개 범위 · 소프트 삭제 · ID 참조 · /api/v1 공통 접두사</h1>
+      <p>
+        신규 <code>com.blog.post</code> 도메인 슬라이스를 구축하여 게시물 작성·단건 조회·공개 목록 조회·내 게시물 목록 조회·수정·소프트 삭제를 구현하고,
+        컨트롤러 전역에 반복되던 <code>/api/v1</code> 접두사를 <code>WebMvcConfigurer.addPathPrefix</code>로 단일화한 변경분입니다.
+      </p>
+      <div class="kpi-grid">
+        <div class="kpi">
+          <div class="kpi-label">변경 파일 수</div>
+          <div class="kpi-value">42개 <span style="font-size:0.76rem;color:var(--muted);">(수정 8 · 신규 34)</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">코드/문서 증감</div>
+          <div class="kpi-value"><span class="plus">+3,480</span> / <span class="minus">-13</span></div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">품질 게이트</div>
+          <div class="kpi-value" style="color:var(--green);">44 테스트 · 경고 0</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">PITest 변이 탐지</div>
+          <div class="kpi-value" style="color:var(--accent);">233/236 (99%)</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 섹션 1: 맥락 -->
+    <section id="context">
+      <div class="section-header">
+        <span class="step-tag">SECTION 1</span>
+        <h2>맥락 (Context)</h2>
+      </div>
+
+      <div class="card">
+        <h3>해결하는 문제와 변경 배경</h3>
+        <p>
+          회원 가입·로그인·리프레시 토큰·프로필 수정·회원 탈퇴까지 회원/인증 수명주기를 완성한 뒤, 블로그 시스템의 핵심 콘텐츠 도메인인 <strong>게시물(Post) CRUD</strong>를 구축했습니다.
+        </p>
+        <p>
+          이 변경분은 다음 5가지 요구사항을 기존 아키텍처 가드레일(<code>open-in-view: false</code>, ArchUnit <code>NO_PACKAGE_CYCLES</code>, Stateless JWT)과 충돌 없이 해결합니다.
+        </p>
+        <ul>
+          <li><strong>공개 범위 제어</strong>: 게시물 생애주기(<code>ACTIVE</code>/<code>DELETED</code>)와 직교하는 <code>PostVisibility</code>(<code>PUBLIC</code>/<code>PRIVATE</code>)를 분리하고, 공개 목록(<code>GET /api/v1/posts</code>)과 내 게시물 목록(<code>GET /api/v1/posts/me</code>)을 분리합니다.</li>
+          <li><strong>작성자 본인 소유권 및 존재 비노출</strong>: 타인의 수정·삭제는 <code>403 Forbidden</code>(<code>POST_ACCESS_DENIED</code>)으로 차단하고, 비인증·타인의 비공개 단건 조회는 존재 여부 자체를 감추기 위해 <code>404 Not Found</code>(<code>POST_NOT_FOUND</code>)를 반환합니다.</li>
+          <li><strong>탈퇴 회원 연계</strong>: <code>ADR-0008</code>의 회원 소프트 삭제와 결합해, 탈퇴 회원이 남긴 <code>PUBLIC</code> 게시물은 유지하되 <code>authorNickname</code>을 <code>"탈퇴한 회원"</code>으로 일괄 해석합니다.</li>
+          <li><strong>성능 예측성</strong>: <code>@ManyToOne</code> 대신 <code>Long authorId</code> ID 참조 + 배치 <code>IN</code> 조회로 N+1을 제거하고, 2개의 복합 인덱스로 <code>WHERE + ORDER BY</code> 정렬 생략을 유도합니다.</li>
+          <li><strong>공통 API 접두사</strong>: <code>WebMvcConfig.addPathPrefix</code>로 <code>com.blog</code> 하위 <code>@RestController</code>의 <code>/api/v1</code> 접두사를 중앙화합니다.</li>
+        </ul>
+        <div class="badge-row">
+          <span class="badge info">Domain: 05-post.md (R31–R40)</span>
+          <span class="badge good">Spec: 05-post.md (AC58–AC78)</span>
+          <span class="badge purple">ADR-0009: ID 참조 · 공개 범위 분리 · 소프트 삭제 · 페이지네이션</span>
+          <span class="badge warn">Refactor: WebMvcConfig.addPathPrefix (/api/v1)</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>변경된 파일 요약 (총 42개 파일 · +3,480 / -13줄)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>분류</th>
+              <th>주요 파일</th>
+              <th>변경 역할</th>
+              <th>증감</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><span class="badge warn">공통·보안</span></td>
+              <td><code>ErrorCategory.java</code>, <code>GlobalExceptionHandler.java</code>, <code>SecurityConfig.java</code>, <code>WebMvcConfig.java</code> <span class="badge good">신규</span>, <code>AuthController.java</code>, <code>MemberController.java</code></td>
+              <td><code>403 FORBIDDEN</code>·타입 불일치 <code>400</code> 매핑, <code>/posts/me</code> 인증 선행 선언, <code>/api/v1</code> 공통 접두사 적용</td>
+              <td><span class="stat-plus">+45</span> / <span class="stat-minus">-6</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">게시물 도메인</span></td>
+              <td><code>PostTitle.java</code>, <code>PostContent.java</code>, <code>PostVisibility.java</code>, <code>PostStatus.java</code>, <code>PostErrorCode.java</code>, <code>PostDomainException.java</code>, <code>Post.java</code> <span class="badge good">신규 7</span></td>
+              <td>제목/본문 값 객체, 직교 상태/공개 범위, 불변 <code>authorId</code>, 복합 인덱스 2종, 소프트 삭제·소유권 도메인 메서드</td>
+              <td><span class="stat-plus">+262</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">저장소·서비스</span></td>
+              <td><code>PostRepository.java</code>, <code>PostService.java</code>, <code>PostResult.java</code>, <code>PostSummaryResult.java</code>, <code>PostPageResult.java</code> <span class="badge good">신규 5</span></td>
+              <td>활성·공개/내 목록 파생 쿼리, 배치 작성자 닉네임 해석, 비공개 격리, 수정·소프트 삭제 유스케이스</td>
+              <td><span class="stat-plus">+297</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge info">웹 API</span></td>
+              <td><code>PostController.java</code>, <code>CreatePostRequest.java</code>, <code>UpdatePostRequest.java</code>, <code>PostResponse.java</code>, <code>PostSummaryResponse.java</code>, <code>PostPageResponse.java</code> <span class="badge good">신규 6</span></td>
+              <td><code>POST</code>·<code>GET</code>·<code>GET /me</code>·<code>GET /{id}</code>·<code>PUT /{id}</code>·<code>DELETE /{id}</code> 6개 엔드포인트 및 DTO</td>
+              <td><span class="stat-plus">+200</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge good">테스트</span></td>
+              <td>신규 11개(<code>PostTitleTest</code>, <code>PostContentTest</code>, <code>PostTest</code>, <code>PostRepositoryTest</code>, <code>PostServiceTest</code>, <code>PostMutationServiceTest</code>, <code>PostCreateAndReadApiTest</code>, <code>PostMyListApiTest</code>, <code>PostMutationApiTest</code>, <code>BlogPostFlowE2ETest</code>, <code>WebMvcConfigTest</code>) + 수정 2개(<code>SecurityFilterTest</code>, <code>GlobalExceptionHandlerTest</code>)</td>
+              <td>도메인 경계값·JPA 인덱스/정렬·서비스·API·보안 필터·E2E 전 계층 검증 (<code>AC58</code>–<code>AC78</code>)</td>
+              <td><span class="stat-plus">+2,221</span> / <span class="stat-minus">-7</span></td>
+            </tr>
+            <tr>
+              <td><span class="badge purple">문서</span></td>
+              <td><code>docs/domain/05-post.md</code>, <code>docs/spec/05-post.md</code>, <code>docs/adr/0009-*.md</code>, <code>docs/plan/05-post.md</code>, <code>docs/journal/2026-12-11.md</code></td>
+              <td>보편 언어·규칙(<code>R31</code>–<code>R40</code>)·인수 조건(<code>AC58</code>–<code>AC78</code>)·ADR·계획·일지 기록</td>
+              <td><span class="stat-plus">+455</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 섹션 2: 직관 -->
+    <section id="intuition">
+      <div class="section-header">
+        <span class="step-tag">SECTION 2</span>
+        <h2>직관 (Intuition)</h2>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>핵심 아이디어 1: 공개 피드 vs 내 게시물 관리 분리</h3>
+          <p>
+            <code>PostStatus</code>(<code>ACTIVE</code>/<code>DELETED</code>)와 <code>PostVisibility</code>(<code>PUBLIC</code>/<code>PRIVATE</code>)를 독립된 축으로 나누고,
+            목록 엔드포인트도 <code>GET /api/v1/posts</code>(전체 공개 전용, <code>permitAll</code>)와 <code>GET /api/v1/posts/me</code>(인증 필수, 본인 <code>PUBLIC</code>+<code>PRIVATE</code>)로 분리했습니다.
+          </p>
+          <p>
+            덕분에 SQL에 <code>OR</code> 조건이 사라져 각각 전용 복합 인덱스를 직선으로 타고, 공개 피드는 추후 공용 캐시(Redis/CDN)를 붙일 수 있습니다.
+          </p>
+        </div>
+        <div class="card">
+          <h3>핵심 아이디어 2: ID 참조 + 배치 조회 + 공통 접두사</h3>
+          <p>
+            <code>Post</code>는 <code>@ManyToOne Member</code> 대신 <code>Long authorId</code>만 보유합니다.
+            목록 조회 시 1페이지의 작성자 ID 집합을 모아 <code>MemberRepository.findAllById()</code>를 <strong>딱 1번</strong> 호출하므로 N+1 쿼리가 구조적으로 발생하지 않으며, 탈퇴 회원은 <code>"탈퇴한 회원"</code>으로 안전하게 표시됩니다.
+          </p>
+          <p>
+            또한 <code>WebMvcConfig.addPathPrefix</code>가 <code>com.blog</code> 하위 <code>@RestController</code>에 <code>/api/v1</code>을 일괄 부여하고, <code>SecurityConfig</code>가 동일 상수를 참조합니다.
+          </p>
+        </div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 235" width="100%" height="auto" role="img" aria-label="슬라이스 의존 DAG 및 SecurityConfig와 WebMvcConfig 라우팅 흐름">
+          <defs>
+            <marker id="arrB" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrG" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#22c55e" />
+            </marker>
+            <marker id="arrP" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#c084fc" />
+            </marker>
+          </defs>
+          <!-- Left: Security + WebMvc routing -->
+          <rect x="14" y="14" width="520" height="206" rx="12" fill="#162033" stroke="#334155" />
+          <text x="30" y="38" fill="#38bdf8" font-size="12" font-weight="700">요청 라우팅 &amp; 보안 매칭 우선순위 (SecurityConfig → WebMvcConfig)</text>
+
+          <rect x="30" y="54" width="235" height="66" rx="8" fill="#0f172a" stroke="#f87171" />
+          <text x="42" y="75" fill="#fca5a5" font-family="monospace" font-size="11" font-weight="700">1순위: GET /api/v1/posts/me</text>
+          <text x="42" y="94" fill="#e2e8f0" font-size="11">.authenticated() 선행 선언</text>
+          <text x="42" y="110" fill="#94a3b8" font-size="10">미인증 시 즉시 401 차단</text>
+
+          <rect x="30" y="132" width="235" height="72" rx="8" fill="#0f172a" stroke="#22c55e" />
+          <text x="42" y="153" fill="#86efac" font-family="monospace" font-size="11" font-weight="700">2순위: GET /posts, /posts/*</text>
+          <text x="42" y="172" fill="#e2e8f0" font-size="11">.permitAll() (토큰 있으면 Principal 주입)</text>
+          <text x="42" y="190" fill="#94a3b8" font-size="10">PRIVATE 단건은 서비스에서 본인 외 404</text>
+
+          <line x1="265" y1="87" x2="310" y2="122" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrP)" />
+          <line x1="265" y1="168" x2="310" y2="138" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrG)" />
+
+          <rect x="316" y="76" width="202" height="104" rx="10" fill="#0f172a" stroke="#c084fc" />
+          <text x="330" y="98" fill="#c084fc" font-size="12" font-weight="700">WebMvcConfig</text>
+          <text x="330" y="118" fill="#e2e8f0" font-family="monospace" font-size="10">addPathPrefix("/api/v1")</text>
+          <text x="330" y="138" fill="#94a3b8" font-size="10">@RequestMapping("/posts")</text>
+          <text x="330" y="154" fill="#94a3b8" font-size="10">@RequestMapping("/members")</text>
+          <text x="330" y="170" fill="#94a3b8" font-size="10">@RequestMapping("/auth")</text>
+
+          <!-- Right: Slice DAG -->
+          <rect x="554" y="14" width="412" height="206" rx="12" fill="#162033" stroke="#334155" />
+          <text x="570" y="38" fill="#86efac" font-size="12" font-weight="700">비순환 슬라이스 의존 그래프 (ArchUnit NO_PACKAGE_CYCLES)</text>
+
+          <rect x="580" y="60" width="110" height="44" rx="8" fill="#0f172a" stroke="#38bdf8" />
+          <text x="614" y="87" fill="#38bdf8" font-family="monospace" font-size="12" font-weight="700">auth</text>
+
+          <rect x="820" y="60" width="110" height="44" rx="8" fill="#0f172a" stroke="#c084fc" />
+          <text x="854" y="87" fill="#c084fc" font-family="monospace" font-size="12" font-weight="700">post</text>
+
+          <rect x="700" y="118" width="120" height="44" rx="8" fill="#0f172a" stroke="#22c55e" />
+          <text x="731" y="145" fill="#86efac" font-family="monospace" font-size="12" font-weight="700">member</text>
+
+          <rect x="700" y="174" width="120" height="36" rx="8" fill="#0f172a" stroke="#fbbf24" />
+          <text x="731" y="197" fill="#fbbf24" font-family="monospace" font-size="12" font-weight="700">common</text>
+
+          <line x1="665" y1="104" x2="718" y2="118" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrB)" />
+          <line x1="855" y1="104" x2="802" y2="118" stroke="#c084fc" stroke-width="1.8" marker-end="url(#arrP)" />
+          <line x1="760" y1="162" x2="760" y2="174" stroke="#22c55e" stroke-width="1.8" marker-end="url(#arrG)" />
+          <text x="580" y="195" fill="#94a3b8" font-size="10">post → member 단방향만 허용</text>
+        </svg>
+        <div class="diagram-caption">그림 1. <code>SecurityConfig</code> 경로 매칭 순서와 <code>WebMvcConfig</code> 접두사 적용, 그리고 <code>post → member</code> 단방향 슬라이스 경계</div>
+      </div>
+
+      <div class="diagram-box">
+        <svg viewBox="0 0 980 200" width="100%" height="auto" role="img" aria-label="복합 인덱스 점프와 작성자 배치 조회로 N+1을 제거하는 목록 조회 흐름">
+          <defs>
+            <marker id="arr2" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
+              <path d="M0,0 L8,4 L0,8 Z" fill="#38bdf8" />
+            </marker>
+          </defs>
+          <rect x="16" y="20" width="290" height="160" rx="10" fill="#162033" stroke="#38bdf8" />
+          <text x="30" y="44" fill="#38bdf8" font-size="12" font-weight="700">Query 1: 복합 인덱스 B-Tree 점프</text>
+          <text x="30" y="68" fill="#e2e8f0" font-family="monospace" font-size="11">WHERE status = 'ACTIVE'</text>
+          <text x="30" y="85" fill="#e2e8f0" font-family="monospace" font-size="11">  AND visibility = 'PUBLIC'</text>
+          <text x="30" y="102" fill="#86efac" font-family="monospace" font-size="11">ORDER BY created_at DESC, id DESC</text>
+          <text x="30" y="119" fill="#fbbf24" font-family="monospace" font-size="11">LIMIT 20 OFFSET 0</text>
+          <text x="30" y="146" fill="#94a3b8" font-size="10">인덱스: (status, visibility, created_at, id)</text>
+          <text x="30" y="164" fill="#94a3b8" font-size="10">→ filesort 생략 &amp; 20건 읽고 조기 종료</text>
+
+          <line x1="306" y1="100" x2="346" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr2)" />
+
+          <rect x="352" y="20" width="295" height="160" rx="10" fill="#162033" stroke="#c084fc" />
+          <text x="366" y="44" fill="#c084fc" font-size="12" font-weight="700">Query 2: 작성자 닉네임 1회 배치 조회</text>
+          <text x="366" y="70" fill="#e2e8f0" font-family="monospace" font-size="11">Set&lt;Long&gt; authorIds = {10, 20}</text>
+          <text x="366" y="92" fill="#86efac" font-family="monospace" font-size="11">memberRepository.findAllById(...)</text>
+          <text x="366" y="114" fill="#fbbf24" font-family="monospace" font-size="11">SELECT * FROM members WHERE id IN (?)</text>
+          <text x="366" y="144" fill="#94a3b8" font-size="10">• 빈 페이지면 쿼리 2 자체를 생략</text>
+          <text x="366" y="164" fill="#94a3b8" font-size="10">• WITHDRAWN / 미존재 → "탈퇴한 회원"</text>
+
+          <line x1="647" y1="100" x2="687" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arr2)" />
+
+          <rect x="693" y="20" width="271" height="160" rx="10" fill="#162033" stroke="#22c55e" />
+          <text x="707" y="44" fill="#86efac" font-size="12" font-weight="700">PostPageResponse (본문 제외)</text>
+          <text x="707" y="70" fill="#e2e8f0" font-family="monospace" font-size="11">posts: [PostSummaryResponse]</text>
+          <text x="707" y="90" fill="#94a3b8" font-family="monospace" font-size="10">  (id, title, visibility,</text>
+          <text x="707" y="106" fill="#94a3b8" font-family="monospace" font-size="10">   authorId, authorNickname,</text>
+          <text x="707" y="122" fill="#94a3b8" font-family="monospace" font-size="10">   createdAt, updatedAt)</text>
+          <text x="707" y="146" fill="#38bdf8" font-family="monospace" font-size="11">page, size, totalElements,</text>
+          <text x="707" y="164" fill="#38bdf8" font-family="monospace" font-size="11">totalPages, hasNext</text>
+        </svg>
+        <div class="diagram-caption">그림 2. 공개 목록 조회 시 복합 인덱스 스캔 + 1회 배치 <code>IN</code> 조회로 N+1과 대용량 본문 전송을 동시에 차단하는 구조</div>
+      </div>
+    </section>
+
+    <!-- 섹션 3: 해설 -->
+    <section id="walkthrough">
+      <div class="section-header">
+        <span class="step-tag">SECTION 3</span>
+        <h2>해설 (Walkthrough)</h2>
+      </div>
+
+      <!-- Block 1 -->
+      <article id="walk-1" class="walk-block">
+        <div class="walk-title">
+          <h3>1. 게시물 도메인 모델 · 값 객체 · 복합 인덱스 2종</h3>
+          <span class="file-chip">PostTitle.java · PostContent.java · PostVisibility.java · PostStatus.java · Post.java</span>
+        </div>
+        <p>
+          <code>PostTitle</code>은 <code>trim()</code> 후 1~100자를 강제하고(<code>R31</code>), <code>PostContent</code>는 공백 전용을 금지하되 마크다운·코드 들여쓰기를 지키기 위해 앞뒤 공백을 자르지 않고 1~10,000자를 허용합니다(<code>R32</code>).
+          <code>Post</code> 엔티티는 <code>@ManyToOne Member</code> 대신 <code>Long authorId</code>를 저장하며, <code>PostStatus</code>(<code>ACTIVE</code>/<code>DELETED</code>)와 <code>PostVisibility</code>(<code>PUBLIC</code>/<code>PRIVATE</code>)를 독립 필드로 관리합니다.
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ Post.java (신규) — 복합 인덱스 2종 및 불변 ID 참조 @@</span>
+          <span class="diff-line diff-add">+@Table(</span>
+          <span class="diff-line diff-add">+        name = "posts",</span>
+          <span class="diff-line diff-add">+        indexes = {</span>
+          <span class="diff-line diff-add">+            @Index(</span>
+          <span class="diff-line diff-add">+                    name = "idx_posts_status_visibility_created_at_id",</span>
+          <span class="diff-line diff-add">+                    columnList = "status, visibility, created_at, id"),</span>
+          <span class="diff-line diff-add">+            @Index(</span>
+          <span class="diff-line diff-add">+                    name = "idx_posts_author_status_created_at_id",</span>
+          <span class="diff-line diff-add">+                    columnList = "author_id, status, created_at, id")</span>
+          <span class="diff-line diff-add">+        })</span>
+          <span class="diff-line diff-add">+public class Post {</span>
+          <span class="diff-line diff-add">+    @Column(name = "author_id", nullable = false)</span>
+          <span class="diff-line diff-add">+    private Long authorId;</span>
+          <span class="diff-line diff-add">+    ...</span>
+          <span class="diff-line diff-add">+    public boolean isOwnedBy(Long memberId) {</span>
+          <span class="diff-line diff-add">+        return this.authorId.equals(memberId);</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+    public void update(PostTitle newTitle, PostContent newContent, PostVisibility newVisibility, Instant now) {</span>
+          <span class="diff-line diff-add">+        ensureActive();</span>
+          <span class="diff-line diff-add">+        validateContentFields(newTitle, newContent, newVisibility);</span>
+          <span class="diff-line diff-add">+        if (now == null) { throw new IllegalArgumentException("수정 시각은 비어 있을 수 없습니다."); }</span>
+          <span class="diff-line diff-add">+        this.title = newTitle; this.content = newContent; this.visibility = newVisibility; this.updatedAt = now;</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout good">
+          <div class="callout-title">복합 인덱스 순서가 쿼리와 일치할 때의 이점</div>
+          공개 목록 쿼리의 <code>WHERE status = 'ACTIVE' AND visibility = 'PUBLIC' ORDER BY created_at DESC, id DESC LIMIT 20</code>은
+          <code>idx_posts_status_visibility_created_at_id</code>의 좌측 접두사(<code>=</code> 조건 2개)와 정렬 컬럼(<code>created_at, id</code>)에 정확히 일치합니다.
+          따라서 DB는 B-Tree 탐색으로 <code>(ACTIVE, PUBLIC)</code> 구간 끝으로 바로 점프해 <code>Using filesort</code> 없이 20건만 읽고 조기 종료합니다.
+        </div>
+      </article>
+
+      <!-- Block 2 -->
+      <article id="walk-2" class="walk-block">
+        <div class="walk-title">
+          <h3>2. PostRepository 파생 쿼리 및 PostService 비공개 격리 · 배치 조회 · 소유권 검증</h3>
+          <span class="file-chip">PostRepository.java · PostService.java</span>
+        </div>
+        <p>
+          <code>PostRepository</code>는 <code>OR</code> 조건이 없는 4개의 순수 파생 쿼리를 제공하며, <code>PostService</code>는 단건 조회 시 비공개(<code>PRIVATE</code>) 게시물을 <strong>활성 상태인 작성자 본인에게만</strong> 허용하고 그 외 모든 호출(비인증·타인·탈퇴 작성자)에는 <code>404 POST_NOT_FOUND</code>를 반환합니다(<code>AC65</code>, <code>AC66</code>).
+          수정과 삭제에서는 활성 회원 확인 → 활성 게시물 조회 → <code>post.isOwnedBy(author.getId())</code> 소유권 검증(<code>403 POST_ACCESS_DENIED</code>) 순으로 강제합니다.
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ PostService.java (신규) — 비공개 단건 격리 &amp; 작성자 배치 해석 &amp; 소유권 검증 @@</span>
+          <span class="diff-line diff-add">+    if (post.isPrivate()</span>
+          <span class="diff-line diff-add">+            &amp;&amp; (!post.isOwnedBy(requesterMemberId)</span>
+          <span class="diff-line diff-add">+                    || !memberRepository.existsByIdAndStatus(requesterMemberId, MemberStatus.ACTIVE))) {</span>
+          <span class="diff-line diff-add">+        throw new PostDomainException(PostErrorCode.POST_NOT_FOUND);</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-hunk">@@ PostService.java — 공개 목록 작성자 1회 IN 조회 (빈 페이지 조회 생략) @@</span>
+          <span class="diff-line diff-add">+    if (posts.isEmpty()) {</span>
+          <span class="diff-line diff-add">+        return new PostPageResult(List.of(), ...);</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+    Set&lt;Long&gt; authorIds = posts.stream().map(Post::getAuthorId).collect(Collectors.toSet());</span>
+          <span class="diff-line diff-add">+    Map&lt;Long, String&gt; nicknamesByAuthorId =</span>
+          <span class="diff-line diff-add">+            memberRepository.findAllById(authorIds).stream()</span>
+          <span class="diff-line diff-add">+                    .collect(Collectors.toMap(</span>
+          <span class="diff-line diff-add">+                            Member::getId,</span>
+          <span class="diff-line diff-add">+                            member -&gt; member.isWithdrawn() ? WITHDRAWN_AUTHOR_NICKNAME : member.getNickname().value()));</span>
+          <span class="diff-line diff-hunk">@@ PostService.java — 수정·삭제 소유권 403 검증 @@</span>
+          <span class="diff-line diff-add">+    if (!post.isOwnedBy(author.getId())) {</span>
+          <span class="diff-line diff-add">+        throw new PostDomainException(PostErrorCode.POST_ACCESS_DENIED);</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout sec">
+          <div class="callout-title">보안 엣지 케이스: 탈퇴 직후 만료 전 토큰으로 비공개 글 접근 차단</div>
+          비공개 게시물의 단건 조회에서 <code>post.isOwnedBy(requesterMemberId)</code>만 검사하면, 탈퇴한 작성자가 아직 만료되지 않은 JWT로 본인 옛 비공개 글을 열람할 수 있습니다.
+          <code>memberRepository.existsByIdAndStatus(requesterMemberId, MemberStatus.ACTIVE)</code>를 함께 검사함으로써 탈퇴한 작성자의 접근도 즉시 <code>404 POST_NOT_FOUND</code>로 차단했습니다.
+        </div>
+      </article>
+
+      <!-- Block 3 -->
+      <article id="walk-3" class="walk-block">
+        <div class="walk-title">
+          <h3>3. SecurityConfig 경로 매칭 우선순위 &amp; GlobalExceptionHandler 403/400 보강</h3>
+          <span class="file-chip">SecurityConfig.java · ErrorCategory.java · GlobalExceptionHandler.java</span>
+        </div>
+        <p>
+          <code>SecurityConfig</code>에서 <code>GET /api/v1/posts/me</code>의 <code>.authenticated()</code> 규칙을 <code>GET /api/v1/posts/*</code>의 <code>.permitAll()</code>보다 <strong>반드시 앞에 선언</strong>했습니다.
+          또한 <code>ErrorCategory.FORBIDDEN</code>(<code>403</code>)과 <code>MethodArgumentTypeMismatchException</code>(<code>400 INVALID_INPUT</code>) 핸들러를 추가해 <code>?visibility=INVALID</code>나 <code>?page=abc</code>가 <code>500</code>으로 새지 않도록 막았습니다.
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ SecurityConfig.java @@</span>
+          <span class="diff-line diff-add">+        .requestMatchers(HttpMethod.GET, API_V1_PREFIX + "/posts/me")</span>
+          <span class="diff-line diff-add">+        .authenticated()</span>
+          <span class="diff-line diff-add">+        .requestMatchers(</span>
+          <span class="diff-line diff-add">+                HttpMethod.GET,</span>
+          <span class="diff-line diff-add">+                API_V1_PREFIX + "/posts",</span>
+          <span class="diff-line diff-add">+                API_V1_PREFIX + "/posts/*")</span>
+          <span class="diff-line diff-add">+        .permitAll()</span>
+          <span class="diff-line diff-hunk">@@ GlobalExceptionHandler.java @@</span>
+          <span class="diff-line diff-add">+        ErrorCategory.FORBIDDEN, HttpStatus.FORBIDDEN,</span>
+          <span class="diff-line diff-add">+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)</span>
+          <span class="diff-line diff-add">+    public ResponseEntity&lt;ErrorResponse&gt; handleTypeMismatch() {</span>
+          <span class="diff-line diff-add">+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)</span>
+          <span class="diff-line diff-add">+                .body(ErrorResponse.of(CommonErrorCode.INVALID_INPUT));</span>
+          <span class="diff-line diff-add">+    }</span>
+        </div>
+        <div class="callout warn">
+          <div class="callout-title">회귀 주의: SecurityConfig 규칙 순서가 뒤바뀌면?</div>
+          <code>GET /api/v1/posts/*</code>의 와일드카드(<code>*</code>)는 <code>/api/v1/posts/me</code>도 매칭합니다.
+          만약 <code>.permitAll()</code>을 먼저 선언하면 비인증 사용자가 <code>GET /api/v1/posts/me</code> 보안 필터를 통과해 <code>401 Unauthorized</code> 대신 서비스의 <code>404 MEMBER_NOT_FOUND</code>가 반환되는 보안·명세 회귀가 발생합니다.
+        </div>
+      </article>
+
+      <!-- Block 4 -->
+      <article id="walk-4" class="walk-block">
+        <div class="walk-title">
+          <h3>4. 공통 API 접두사(/api/v1) 리팩터링 — WebMvcConfig.addPathPrefix</h3>
+          <span class="file-chip">WebMvcConfig.java · AuthController.java · MemberController.java · PostController.java</span>
+        </div>
+        <p>
+          컨트롤러마다 반복되던 <code>/api/v1</code>을 <code>WebMvcConfig</code>로 중앙화하고, <code>HandlerTypePredicate</code>로 <code>com.blog</code> 패키지 하위 <code>@RestController</code>에만 적용해 추후 Actuator나 일반 MVC 컨트롤러에 영향이 없도록 범위를 제한했습니다.
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ WebMvcConfig.java (신규) @@</span>
+          <span class="diff-line diff-add">+@Configuration</span>
+          <span class="diff-line diff-add">+public class WebMvcConfig implements WebMvcConfigurer {</span>
+          <span class="diff-line diff-add">+    public static final String API_V1_PREFIX = "/api/v1";</span>
+          <span class="diff-line diff-add">+    @Override</span>
+          <span class="diff-line diff-add">+    public void configurePathMatch(PathMatchConfigurer configurer) {</span>
+          <span class="diff-line diff-add">+        configurer.addPathPrefix(</span>
+          <span class="diff-line diff-add">+                API_V1_PREFIX,</span>
+          <span class="diff-line diff-add">+                HandlerTypePredicate.forBasePackage("com.blog")</span>
+          <span class="diff-line diff-add">+                        .and(HandlerTypePredicate.forAnnotation(RestController.class)));</span>
+          <span class="diff-line diff-add">+    }</span>
+          <span class="diff-line diff-add">+}</span>
+          <span class="diff-line diff-hunk">@@ AuthController · MemberController · PostController @@</span>
+          <span class="diff-line diff-del">-@RequestMapping("/api/v1/auth")</span>
+          <span class="diff-line diff-add">+@RequestMapping("/auth")</span>
+          <span class="diff-line diff-del">-@RequestMapping("/api/v1/members")</span>
+          <span class="diff-line diff-add">+@RequestMapping("/members")</span>
+          <span class="diff-line diff-add">+@RequestMapping("/posts")</span>
+        </div>
+        <div class="callout warn">
+          <div class="callout-title">@WebMvcTest 슬라이스 테스트의 자동 스캔 파급 범위</div>
+          <code>@WebMvcTest</code>는 애플리케이션의 <code>WebMvcConfigurer</code> 빈을 자동으로 스캔합니다.
+          따라서 <code>SecurityFilterTest.SecurityTestController</code>에 <code>/api/v1/members</code>가 그대로 남아 있으면 <code>/api/v1/api/v1/members</code>로 이중 접두사가 붙어 404가 발생합니다.
+          실제 컨트롤러처럼 <code>/members</code>로 정리하고, 순수 예외 테스트 스텁(<code>GlobalExceptionHandlerTest.TestController</code>)은 <code>@Controller + @ResponseBody</code>로 분리해 해결했습니다.
+        </div>
+      </article>
+
+      <!-- Block 5 -->
+      <article id="walk-5" class="walk-block">
+        <div class="walk-title">
+          <h3>5. PUT 전체 교체 설계(UpdatePostRequest) 및 다층 테스트 · PITest 99%</h3>
+          <span class="file-chip">UpdatePostRequest.java · PostController.java · BlogPostFlowE2ETest.java</span>
+        </div>
+        <p>
+          생성(<code>CreatePostRequest</code>)에서는 <code>visibility</code> 생략 시 기본값 <code>PUBLIC</code>을 허용하지만,
+          수정(<code>PUT /api/v1/posts/{postId}</code>, <code>UpdatePostRequest</code>)에서는 <code>@NotNull PostVisibility visibility</code>를 필수로 강제합니다.
+          또한 <code>PostPageResult</code>·<code>PostPageResponse</code>는 컴팩트 생성자에서 <code>List.copyOf(posts)</code> 방어 복사로 SpotBugs 불변성 규칙을 충족합니다.
+        </p>
+        <div class="diff-box">
+          <span class="diff-line diff-hunk">@@ UpdatePostRequest.java (신규) — 수정 시 공개 범위 필수 강제 @@</span>
+          <span class="diff-line diff-add">+public record UpdatePostRequest(</span>
+          <span class="diff-line diff-add">+        @NotBlank(message = "게시물 제목은 비어 있을 수 없습니다.")</span>
+          <span class="diff-line diff-add">+                @Size(max = PostTitle.MAX_LENGTH, message = "게시물 제목은 100자를 초과할 수 없습니다.")</span>
+          <span class="diff-line diff-add">+                String title,</span>
+          <span class="diff-line diff-add">+        @NotBlank(message = "게시물 본문은 비어 있을 수 없습니다.")</span>
+          <span class="diff-line diff-add">+                @Size(max = PostContent.MAX_LENGTH, message = "게시물 본문은 10,000자를 초과할 수 없습니다.")</span>
+          <span class="diff-line diff-add">+                String content,</span>
+          <span class="diff-line diff-add">+        @NotNull(message = "게시물 공개 범위는 비어 있을 수 없습니다.") PostVisibility visibility) {}</span>
+        </div>
+        <div class="callout good">
+          <div class="callout-title">품질 하네스 최종 결과</div>
+          <ul>
+            <li><strong>정적 분석</strong>: Spotless 통과, Checkstyle 경고 0건, PMD 위반 0건, SpotBugs 결함 0건, ArchUnit 5종 통과</li>
+            <li><strong>테스트 피라미드</strong>: 44개 테스트 클래스(도메인 단위 + <code>@DataJpaTest</code> + 서비스 단위 + <code>@WebMvcTest</code> + <code>@SpringBootTest</code> API + <code>BlogPostFlowE2ETest</code>) 전원 통과</li>
+            <li><strong>PITest 변이 테스트</strong>: 236건 중 233건 탐지(99%, 미커버 0건; 생존 3건은 Spring <code>@Bean</code> 팩토리 메서드, <strong>비즈니스 로직 변이 탐지율 100%</strong>)</li>
+          </ul>
+        </div>
+      </article>
+    </section>
+
+    <!-- 섹션 4: 회상 퀴즈 5문제 (PR 게이트) -->
+    <section id="quiz">
+      <div class="section-header">
+        <span class="step-tag">SECTION 4</span>
+        <h2>회상 퀴즈 5문제 (PR 게이트)</h2>
+      </div>
+
+      <div class="card">
+        <p>
+          아래 5문제를 풀고 채점하세요. <strong>5문제 중 4문제 이상(80% 이상)</strong> 정답이면 <strong>PASS (PR 승인 준비 완료)</strong>,
+          3문제 이하면 <strong>HOLD (복습 필요)</strong> 판정과 함께 틀린 문제의 복습 링크가 표시됩니다.
+        </p>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-primary" id="grade-all-btn">전체 채점 및 PR 게이트 판정</button>
+          <button type="button" class="btn btn-secondary" id="reset-quiz-btn">퀴즈 초기화</button>
+        </div>
+      </div>
+
+      <!-- Q1 -->
+      <div class="quiz-card" data-qid="1" data-answer="C" data-ref="#walk-1" data-ref-label="해설 1 &amp; 직관: 공개 범위·목록 API 분리">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q1 / 5</span>
+          <span class="quiz-aspect">관점 1 · 변경 목적 및 맥락 이해</span>
+        </div>
+        <p class="quiz-q">
+          공개 목록(<code>GET /api/v1/posts</code>)과 내 게시물 목록(<code>GET /api/v1/posts/me</code>)을 분리하고,
+          <code>PostStatus</code>(<code>ACTIVE</code>/<code>DELETED</code>)와 <code>PostVisibility</code>(<code>PUBLIC</code>/<code>PRIVATE</code>)를 별도 열거형으로 나눈 핵심 이유로 가장 정확한 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q1" value="A" /> <span>A. Spring Data JPA가 열거형(enum) 상수를 3개 이상 정의하는 것을 지원하지 않기 때문이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="B" /> <span>B. 비공개 게시물은 삭제할 수 없도록 막기 위해서이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="C" /> <span>C. 삭제 상태와 공개 범위는 직교하는 개념이며, 목록을 분리해야 <code>OR</code> 조건 없이 전용 복합 인덱스를 효율적으로 타고 공용 캐시 가능성과 보안 경계를 단순하게 유지할 수 있기 때문이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q1" value="D" /> <span>D. 로그인한 사용자에게는 전체 공개 게시물을 보여주지 않기 위해서이다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q2 -->
+      <div class="quiz-card" data-qid="2" data-answer="A" data-ref="#walk-1" data-ref-label="해설 1 &amp; 직관: 복합 인덱스 B-Tree 점프와 Page 쿼리">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q2 / 5</span>
+          <span class="quiz-aspect">관점 2 · 핵심 로직 및 데이터 흐름 추적</span>
+        </div>
+        <p class="quiz-q">
+          <code>PostRepository.findAllByStatusAndVisibility(ACTIVE, PUBLIC, PageRequest.of(0, 20, LATEST_SORT))</code>가 실행될 때,
+          복합 인덱스 <code>(status, visibility, created_at, id)</code>가 쿼리 조건·정렬과 일치함으로써 얻는 동작 및 성능 이점으로 옳은 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q2" value="A" /> <span>A. DB가 <code>(ACTIVE, PUBLIC)</code> 구간으로 B-Tree 탐색으로 바로 점프해 <code>PRIVATE</code>·<code>DELETED</code> 행을 건너뛰고, 별도 정렬(<code>filesort</code>) 없이 최신 20건만 읽고 조기 종료한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="B" /> <span>B. 테이블의 모든 컬럼(<code>content</code> 포함)이 자동으로 인덱싱되어 <code>LIKE '%검색어%'</code>가 항상 O(1)에 동작한다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="C" /> <span>C. <code>Page&lt;Post&gt;</code> 반환 타입이어도 <code>COUNT</code> 쿼리가 모든 상황에서 영구히 실행되지 않는다.</span></label>
+          <label class="opt-label"><input type="radio" name="q2" value="D" /> <span>D. Java 코드에서 <code>@Index</code> 힌트를 SQL 문자열로 매번 직접 조립해 전달해야만 인덱스가 적용된다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q3 -->
+      <div class="quiz-card" data-qid="3" data-answer="D" data-ref="#walk-2" data-ref-label="해설 2 &amp; 해설 5: 비공개 단건 격리와 PUT 필수 visibility">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q3 / 5</span>
+          <span class="quiz-aspect">관점 3 · 엣지 케이스 및 예외 처리 동작</span>
+        </div>
+        <p class="quiz-q">
+          (1) 타인 또는 탈퇴한 작성자가 비공개(<code>PRIVATE</code>) 게시물 단건 조회(<code>GET /api/v1/posts/{postId}</code>)를 요청했을 때와
+          (2) 작성자 본인이 <code>PUT /api/v1/posts/{postId}</code> 요청 본문에서 <code>visibility</code> 필드를 누락했을 때의 시스템 응답으로 옳은 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q3" value="A" /> <span>A. (1) <code>403 Forbidden</code> / (2) <code>200 OK</code>(기본값 <code>PUBLIC</code>으로 자동 전환)</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="B" /> <span>B. (1) <code>401 Unauthorized</code> / (2) <code>200 OK</code>(기존 <code>visibility</code> 유지)</span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="C" /> <span>C. (1) 탈퇴한 작성자는 <code>200 OK</code>, 타인은 <code>403 Forbidden</code> / (2) <code>409 Conflict</code></span></label>
+          <label class="opt-label"><input type="radio" name="q3" value="D" /> <span>D. (1) 비공개 글의 존재 여부를 감추기 위해 모두 <code>404 Not Found</code>(<code>POST_NOT_FOUND</code>) / (2) 실수 공개 전환 방지를 위해 <code>@NotNull</code> 검증 실패로 <code>400 Bad Request</code></span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q4 -->
+      <div class="quiz-card" data-qid="4" data-answer="B" data-ref="#walk-2" data-ref-label="해설 2: ID 참조 · 배치 IN 조회 · N+1 방지">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q4 / 5</span>
+          <span class="quiz-aspect">관점 4 · 설계 선택 근거 및 대안과의 트레이드오프</span>
+        </div>
+        <p class="quiz-q">
+          <code>Post</code> 엔티티가 <code>@ManyToOne Member author</code> 대신 <code>Long authorId</code>만 보유하고,
+          <code>PostService.findPublicPosts()</code>에서 <code>MemberRepository.findAllById(authorIds)</code>로 작성자 닉네임을 조회하는 아키텍처 근거로 옳은 것은 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q4" value="A" /> <span>A. JPA가 <code>@ManyToOne</code> 관계를 H2 데이터베이스에서 지원하지 않기 때문이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="B" /> <span>B. <code>open-in-view: false</code> 환경에서 애그리거트 간 지연 로딩 실수와 목록 N+1 쿼리를 구조적으로 차단하고, 탈퇴 회원(<code>nickname == null</code>)을 <code>"탈퇴한 회원"</code>으로 일괄 안전 변환하기 위해서이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="C" /> <span>C. 작성자 닉네임을 게시물 테이블에 중복 저장해 닉네임 변경 시 모든 게시물을 일괄 수정하기 위해서이다.</span></label>
+          <label class="opt-label"><input type="radio" name="q4" value="D" /> <span>D. <code>member</code> 슬라이스가 <code>post</code> 슬라이스를 직접 참조할 수 있게 만들기 위해서이다.</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <!-- Q5 -->
+      <div class="quiz-card" data-qid="5" data-answer="C" data-ref="#walk-3" data-ref-label="해설 3 &amp; 해설 4: SecurityConfig 순서와 WebMvcConfig @WebMvcTest 영향">
+        <div class="quiz-meta">
+          <span class="quiz-num">Q5 / 5</span>
+          <span class="quiz-aspect">관점 5 · 회귀 위험 및 변경 파급 범위</span>
+        </div>
+        <p class="quiz-q">
+          (1) <code>SecurityConfig</code>에서 <code>GET /api/v1/posts/*</code>의 <code>.permitAll()</code>을 <code>GET /api/v1/posts/me</code>의 <code>.authenticated()</code>보다 먼저 적었을 때와
+          (2) <code>WebMvcConfig.addPathPrefix("/api/v1")</code> 추가 후 <code>@WebMvcTest</code>의 <code>@RestController</code> 스텁에 <code>/api/v1/...</code> 매핑을 그대로 두었을 때 발생하는 문제는 무엇입니까?
+        </p>
+        <div class="options">
+          <label class="opt-label"><input type="radio" name="q5" value="A" /> <span>A. (1) 문제없음 / (2) <code>@WebMvcTest</code>는 <code>WebMvcConfigurer</code>를 절대 로드하지 않으므로 영향 없음</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="B" /> <span>B. (1) 컴파일 오류 발생 / (2) HTTP 세션(<code>JSESSIONID</code>)이 자동 생성됨</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="C" /> <span>C. (1) 와일드카드 <code>/posts/*</code>가 <code>/posts/me</code>를 먼저 매칭해 비인증 요청이 <code>401</code> 대신 <code>404</code>로 통과하는 보안 회귀 발생 / (2) <code>@WebMvcTest</code>가 <code>WebMvcConfig</code>를 자동 스캔해 <code>/api/v1/api/v1/...</code> 이중 접두사 매핑이 발생</span></label>
+          <label class="opt-label"><input type="radio" name="q5" value="D" /> <span>D. (1) 모든 <code>POST</code> 요청이 <code>permitAll</code>이 됨 / (2) ArchUnit <code>NO_PACKAGE_CYCLES</code> 실패</span></label>
+        </div>
+        <div class="quiz-actions">
+          <button type="button" class="btn btn-secondary check-one-btn">이 문제 채점</button>
+        </div>
+        <div class="feedback"></div>
+      </div>
+
+      <div id="gate-banner" class="gate-banner" role="status" aria-live="polite"></div>
+    </section>
+
+    <footer>
+      blog-system · Explain Diff 학습 문서 (오프라인 단일 HTML · 2026-12-14)
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      const EXPLANATIONS = {
+        1: "PostStatus(ACTIVE/DELETED)와 PostVisibility(PUBLIC/PRIVATE)는 직교하는 축이며, 공개 목록(/posts)과 내 게시물 목록(/posts/me)을 분리해야 OR 조건 없이 각각 전용 복합 인덱스를 타고 공용 캐시 가능성과 보안 경계를 단순하게 유지할 수 있습니다.",
+        2: "WHERE status = 'ACTIVE' AND visibility = 'PUBLIC' ORDER BY created_at DESC, id DESC는 복합 인덱스 (status, visibility, created_at, id)와 좌측 접두사 및 정렬 순서가 정확히 일치하므로, B-Tree 점프로 해당 구간 끝으로 이동해 filesort 없이 최신 20건만 읽고 조기 종료합니다.",
+        3: "비공개(PRIVATE) 게시물 단건 조회는 활성 상태인 작성자 본인에게만 200 OK를 반환하고 비인증·타인·탈퇴 작성자에게는 존재 자체를 감추기 위해 404 POST_NOT_FOUND를 반환합니다. 또한 PUT 수정 시 visibility는 @NotNull 필수이므로 누락 시 400 Bad Request로 거절해 실수 공개 전환을 방지합니다.",
+        4: "open-in-view: false 환경에서 @ManyToOne 대신 Long authorId만 보유하고 findAllById()로 1회 IN 배치 조회하면 지연 로딩 오류와 N+1 쿼리를 구조적으로 막을 수 있으며, 탈퇴 회원의 null 닉네임도 '탈퇴한 회원'으로 일괄 안전하게 변환합니다.",
+        5: "Spring Security는 선언 순서대로 매칭하므로 /posts/* permitAll이 먼저 오면 /posts/me 비인증 요청이 401로 차단되지 않습니다. 또한 @WebMvcTest는 WebMvcConfigurer 빈(WebMvcConfig)을 자동 스캔하므로 스텁 @RestController에 /api/v1이 남아 있으면 /api/v1/api/v1/...으로 이중 접두사가 붙습니다."
+      };
+
+      const cards = Array.from(document.querySelectorAll(".quiz-card"));
+      const quizPill = document.getElementById("quiz-pill");
+      const gateBanner = document.getElementById("gate-banner");
+      const progressBar = document.getElementById("progress-bar");
+      const graded = {};
+
+      function updateScrollProgress() {
+        const doc = document.documentElement;
+        const max = doc.scrollHeight - doc.clientHeight;
+        const pct = max > 0 ? Math.min(100, Math.round((window.scrollY / max) * 100)) : 0;
+        progressBar.style.width = pct + "%";
+      }
+
+      window.addEventListener("scroll", updateScrollProgress, { passive: true });
+      updateScrollProgress();
+
+      function updateQuizPill() {
+        const total = cards.length;
+        const done = Object.keys(graded).length;
+        const correct = Object.values(graded).filter(Boolean).length;
+        if (done === 0) {
+          quizPill.textContent = "퀴즈 0/" + total + " 완료";
+        } else {
+          quizPill.textContent = "퀴즈 " + done + "/" + total + " (정답 " + correct + ")";
+        }
+      }
+
+      function gradeCard(card) {
+        const qid = card.dataset.qid;
+        const answer = card.dataset.answer;
+        const ref = card.dataset.ref;
+        const refLabel = card.dataset.refLabel;
+        const selectedInput = card.querySelector('input[type="radio"]:checked');
+        const feedback = card.querySelector(".feedback");
+        const labels = Array.from(card.querySelectorAll(".opt-label"));
+
+        labels.forEach(function (l) {
+          l.classList.remove("correct-choice", "wrong-choice");
+        });
+
+        if (!selectedInput) {
+          feedback.className = "feedback show ng";
+          feedback.innerHTML = "<strong>선택 필요:</strong> 보기를 먼저 선택한 뒤 채점하세요.";
+          return null;
+        }
+
+        const chosen = selectedInput.value;
+        const isCorrect = chosen === answer;
+        graded[qid] = isCorrect;
+
+        labels.forEach(function (l) {
+          const inp = l.querySelector("input");
+          if (inp.value === answer) {
+            l.classList.add("correct-choice");
+          } else if (inp.value === chosen && !isCorrect) {
+            l.classList.add("wrong-choice");
+          }
+        });
+
+        feedback.className = "feedback show " + (isCorrect ? "ok" : "ng");
+        feedback.innerHTML =
+          "<strong>" + (isCorrect ? "정답입니다! (" + answer + ")" : "오답입니다. 정답은 " + answer + "입니다.") + "</strong><br />" +
+          EXPLANATIONS[qid] +
+          '<br /><a href="' + ref + '">→ 관련 해설로 이동 (' + refLabel + ")</a>";
+
+        updateQuizPill();
+        return isCorrect;
+      }
+
+      function renderGateBanner() {
+        const total = cards.length;
+        const answeredCount = Object.keys(graded).length;
+        if (answeredCount < total) {
+          return;
+        }
+        const wrongCards = cards.filter(function (c) { return graded[c.dataset.qid] === false; });
+        const score = total - wrongCards.length;
+        const pct = Math.round((score / total) * 100);
+
+        if (score >= 4) {
+          gateBanner.className = "gate-banner show pass";
+          gateBanner.innerHTML =
+            "<h3>PR 게이트 판정: PASS (PR 승인 준비 완료) — " + score + " / " + total + " (" + pct + "%)</h3>" +
+            "<p>게시물 CRUD의 공개 범위 분리, 복합 인덱스 설계, ID 참조 배치 조회, SecurityConfig 순서, WebMvcConfig 접두사 원리를 충분히 이해했습니다. 커밋 및 PR을 진행해도 좋습니다.</p>";
+        } else {
+          const items = wrongCards.map(function (c) {
+            return '<li><strong>Q' + c.dataset.qid + '</strong> — <a href="' + c.dataset.ref + '">' + c.dataset.refLabel + " 복습하기</a></li>";
+          }).join("");
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML =
+            "<h3>PR 게이트 판정: HOLD (복습 필요) — " + score + " / " + total + " (" + pct + "%)</h3>" +
+            "<p>PR 승인 기준(5문제 중 4문제 이상, 80%)에 도달하지 못했습니다. 아래 해설 섹션을 다시 읽고 재도전하세요.</p>" +
+            "<ul>" + items + "</ul>";
+        }
+      }
+
+      cards.forEach(function (card) {
+        const btn = card.querySelector(".check-one-btn");
+        btn.addEventListener("click", function () {
+          gradeCard(card);
+          renderGateBanner();
+        });
+      });
+
+      document.getElementById("grade-all-btn").addEventListener("click", function () {
+        let allSelected = true;
+        cards.forEach(function (card) {
+          const res = gradeCard(card);
+          if (res === null) {
+            allSelected = false;
+          }
+        });
+        if (allSelected) {
+          renderGateBanner();
+          gateBanner.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        } else {
+          gateBanner.className = "gate-banner show hold";
+          gateBanner.innerHTML =
+            "<h3>미응답 문제가 있습니다</h3>" +
+            "<p>5문제 모두 보기를 선택한 뒤 다시 전체 채점을 눌러 PR 게이트 판정을 확인하세요.</p>";
+        }
+      });
+
+      document.getElementById("reset-quiz-btn").addEventListener("click", function () {
+        Object.keys(graded).forEach(function (k) { delete graded[k]; });
+        cards.forEach(function (card) {
+          card.querySelectorAll('input[type="radio"]').forEach(function (r) { r.checked = false; });
+          card.querySelectorAll(".opt-label").forEach(function (l) { l.classList.remove("correct-choice", "wrong-choice"); });
+          const fb = card.querySelector(".feedback");
+          fb.className = "feedback";
+          fb.innerHTML = "";
+        });
+        gateBanner.className = "gate-banner";
+        gateBanner.innerHTML = "";
+        updateQuizPill();
+      });
+    })();
+  </script>
+</body>
+</html>

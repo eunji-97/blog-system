@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @Slf4j
 @RestControllerAdvice
@@ -23,6 +24,7 @@ public class GlobalExceptionHandler {
             Map.of(
                     ErrorCategory.INVALID_INPUT, HttpStatus.BAD_REQUEST,
                     ErrorCategory.UNAUTHORIZED, HttpStatus.UNAUTHORIZED,
+                    ErrorCategory.FORBIDDEN, HttpStatus.FORBIDDEN,
                     ErrorCategory.NOT_FOUND, HttpStatus.NOT_FOUND,
                     ErrorCategory.CONFLICT, HttpStatus.CONFLICT);
 
@@ -49,6 +51,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUnreadableMessage() {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)
                 .body(ErrorResponse.of(CommonErrorCode.INVALID_REQUEST_BODY));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ErrorResponse> handleTypeMismatch() {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ErrorResponse.of(CommonErrorCode.INVALID_INPUT));
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
