@@ -24,6 +24,7 @@ class ProfileImageKeyTest {
         assertThat(webpKey.value()).endsWith(".webp");
         assertThat(webpKey.imageType()).isEqualTo(ProfileImageType.WEBP);
         assertThat(jpegKey.value()).isNotEqualTo(pngKey.value());
+        assertThat(ProfileImageKey.tryParse(pngKey.value())).contains(pngKey);
     }
 
     @ParameterizedTest
@@ -40,6 +41,7 @@ class ProfileImageKeyTest {
                 "550e8400-e29b-41d4-a716-446655440000.jpeg"
             })
     void rejectsInvalidAndTraversalKeys(String rawKey) {
+        assertThat(ProfileImageKey.tryParse(rawKey)).isEmpty();
         assertThatThrownBy(() -> new ProfileImageKey(rawKey))
                 .isInstanceOf(MemberDomainException.class)
                 .satisfies(exception -> {

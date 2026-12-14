@@ -30,7 +30,7 @@
 ### 회원 상태 연계 및 트랜잭션 파일 정리
 - **R44 (활성 회원 전용 변경 및 삭제 멱등성)**: 시스템은 활성 상태(`MemberStatus.ACTIVE`) 회원만 자신의 프로필 이미지를 업로드·교체·삭제하도록 허용해야 합니다 (**MUST**). 시스템은 이미 프로필 이미지가 없는 활성 회원의 삭제 요청을 오류 없이 정상 완료(멱등)로 처리해야 합니다 (**MUST**).
 - **R45 (탈퇴 시 프로필 이미지 비식별화)**: 시스템은 회원 탈퇴 시 `Member`의 `profileImageKey`를 `null`로 비식별화해야 합니다 (**MUST**).
-- **R46 (트랜잭션 정합성 기반 파일 정리)**: 시스템은 프로필 이미지 교체, 프로필 이미지 삭제, 회원 탈퇴 시 기존 저장 파일의 물리 삭제를 데이터베이스 트랜잭션 커밋 이후(`AFTER_COMMIT`)에만 수행해야 합니다 (**MUST**). 시스템은 신규 파일 저장 후 데이터베이스 트랜잭션이 롤백되면 방금 저장한 신규 파일을 롤백 이후(`AFTER_ROLLBACK`)에 정리해야 합니다 (**MUST**).
+- **R46 (트랜잭션 정합성 기반 파일 정리 및 고아 파일 주기 청소)**: 시스템은 프로필 이미지 교체, 프로필 이미지 삭제, 회원 탈퇴 시 기존 저장 파일의 물리 삭제를 데이터베이스 트랜잭션 커밋 이후(`AFTER_COMMIT`)에만 수행해야 합니다 (**MUST**). 시스템은 신규 파일 저장 후 데이터베이스 트랜잭션이 롤백되면 방금 저장한 신규 파일을 롤백 이후(`AFTER_ROLLBACK`)에 정리해야 합니다 (**MUST**). 시스템은 삭제 실패나 롤백 전 프로세스 비정상 종료로 잔존한 고아 파일을 회수하기 위해 유예 기간(`grace-period`, 기본 1시간)이 경과한 저장소 파일 중 DB `members.profile_image_key`에서 참조되지 않는 파일만 배치 대조로 주기 청소해야 합니다 (**MUST**).
 - **R47 (응답 노출 규칙)**: 시스템은 프로필 이미지가 등록된 활성 회원의 회원 응답과 게시물 응답에 `/api/v1/profile-images/{fileName}` 형식의 프로필 이미지 URL을 포함해야 합니다 (**MUST**). 시스템은 프로필 이미지가 미등록이거나 탈퇴 상태(`WITHDRAWN`)인 회원의 프로필 이미지 URL을 `null`로 반환해야 합니다 (**MUST**).
 
 ---
@@ -44,5 +44,5 @@
 | **R43** | UUID 파일 키 정규식 및 경로 탐색 차단 | `ProfileImageKey` 값 객체 생성자 | `LocalProfileImageStorage` 정규화 경로 접두사(`startsWith`) 검증 | `ProfileImageKeyTest`, `LocalProfileImageStorageTest`, `ProfileImageApiTest` |
 | **R44** | 활성 회원 전용 변경 및 미등록 삭제 멱등성 | `Member.changeProfileImage()`, `Member.removeProfileImage()`, `MemberService` | `MemberRepository.findByIdAndStatus(..., ACTIVE)` | `MemberTest`, `MemberProfileImageServiceTest`, `ProfileImageApiTest` |
 | **R45** | 회원 탈퇴 시 `profileImageKey` `null` 비식별화 | `Member.withdraw(Instant)` | DB `members.profile_image_key` `NULL` 허용 | `MemberWithdrawalTest`, `MemberRepositoryTest`, `ProfileImageApiTest` |
-| **R46** | `AFTER_COMMIT` 기존 파일 삭제 및 `AFTER_ROLLBACK` 고아 파일 정리 | `ProfileImageDeletedEvent`·`ProfileImageStoredEvent` + `ProfileImageStorageEventListener` | `@TransactionalEventListener` 트랜잭션 단계 바인딩 | `MemberProfileImageServiceTest`, `ProfileImageStorageEventListenerTest`, `ProfileImageApiTest` |
+| **R46** | `AFTER_COMMIT` 기존 파일 삭제, `AFTER_ROLLBACK` 고아 파일 정리 및 유예 기간 기반 주기 고아 청소 | `ProfileImageDeletedEvent`·`ProfileImageStoredEvent`, `ProfileImageStorageEventListener`, `ProfileImageOrphanCleaner` | `@TransactionalEventListener` 및 `@Scheduled` `ProfileImageOrphanCleanupScheduler` (`MemberRepository.findReferencedProfileImageKeys`) | `MemberProfileImageServiceTest`, `ProfileImageStorageEventListenerTest`, `ProfileImageOrphanCleanerTest`, `ProfileImageOrphanCleanupIntegrationTest` |
 | **R47** | 회원·게시물 응답 URL 노출 및 미등록·탈퇴 회원 `null` 반환 | `ProfileImageUrlResolver` / `MemberResult` / `PostService` 배치 해석 | `MemberResponse`, `PostResponse`, `PostSummaryResponse` | `PostServiceTest`, `ProfileImageApiTest`, `BlogPostFlowE2ETest` |

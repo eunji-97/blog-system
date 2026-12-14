@@ -11,6 +11,9 @@ import com.blog.member.domain.ProfileImageType;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -78,5 +81,45 @@ class LocalProfileImageStorageTest {
         assertThatThrownBy(() -> dirConflictStorage.delete(key))
                 .isInstanceOf(ProfileImageStorageException.class)
                 .hasMessage("프로필 이미지를 삭제할 수 없습니다.");
+        assertThatThrownBy(() -> brokenStorage.listKeysOlderThan(Instant.now()))
+                .isInstanceOf(ProfileImageStorageException.class)
+                .hasMessage("프로필 이미지 목록을 조회할 수 없습니다.");
+    }
+
+    @Test
+    void listsOnlyValidProfileImageKeysStrictlyOlderThanCutoff(@TempDir Path tempDir)
+            throws IOException {
+        Path storageDir = tempDir.resolve("images");
+        LocalProfileImageStorage storage =
+                new LocalProfileImageStorage(
+                        new ProfileImageStorageProperties(storageDir.toString()));
+        Instant cutoff = Instant.parse("2026-12-14T10:00:00Z");
+
+        assertThat(storage.listKeysOlderThan(cutoff)).isEmpty();
+        assertThatThrownBy(() -> storage.listKeysOlderThan(null))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        ProfileImageKey oldKey = ProfileImageKey.generate(ProfileImageType.PNG);
+        ProfileImageKey boundaryKey = ProfileImageKey.generate(ProfileImageType.JPEG);
+        ProfileImageKey recentKey = ProfileImageKey.generate(ProfileImageType.WEBP);
+        storage.store(oldKey, new byte[] {1});
+        storage.store(boundaryKey, new byte[] {2});
+        storage.store(recentKey, new byte[] {3});
+
+        Files.setLastModifiedTime(
+                storageDir.resolve(oldKey.value()), FileTime.from(cutoff.minusSeconds(1)));
+        Files.setLastModifiedTime(storageDir.resolve(boundaryKey.value()), FileTime.from(cutoff));
+        Files.setLastModifiedTime(
+                storageDir.resolve(recentKey.value()), FileTime.from(cutoff.plusSeconds(1)));
+
+        // Non-key system file and subdirectory must be ignored safely
+        Path systemFile = storageDir.resolve(".DS_Store");
+        Files.writeString(systemFile, "ignore");
+        Files.setLastModifiedTime(systemFile, FileTime.from(cutoff.minusSeconds(60)));
+        Files.createDirectories(storageDir.resolve("nested-dir"));
+
+        List<ProfileImageKey> candidates = storage.listKeysOlderThan(cutoff);
+
+        assertThat(candidates).containsExactly(oldKey);
     }
 }

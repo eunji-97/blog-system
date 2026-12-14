@@ -20,6 +20,11 @@ spring:
 storage:
   profile-image:
     root-dir: ${java.io.tmpdir}/blog-system-test-profile-images
+    cleanup:
+      enabled: false
+      grace-period: PT1H
+      batch-size: 500
+      cron: 0 0 * * * *
 
 security:
   jwt:

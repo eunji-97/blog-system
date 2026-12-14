@@ -1,6 +1,7 @@
 package com.blog.member.domain;
 
 import jakarta.persistence.Embeddable;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -24,6 +25,13 @@ public record ProfileImageKey(String value) {
             throw new MemberDomainException(MemberErrorCode.INVALID_PROFILE_IMAGE);
         }
         return new ProfileImageKey(UUID.randomUUID() + "." + type.getExtension());
+    }
+
+    public static Optional<ProfileImageKey> tryParse(String raw) {
+        if (raw == null || !KEY_PATTERN.matcher(raw).matches()) {
+            return Optional.empty();
+        }
+        return Optional.of(new ProfileImageKey(raw));
     }
 
     public ProfileImageType imageType() {

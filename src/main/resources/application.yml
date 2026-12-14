@@ -23,6 +23,11 @@ spring:
 storage:
   profile-image:
     root-dir: ${PROFILE_IMAGE_STORAGE_DIR:./uploads/profile-images}
+    cleanup:
+      enabled: ${PROFILE_IMAGE_CLEANUP_ENABLED:true}
+      grace-period: ${PROFILE_IMAGE_CLEANUP_GRACE_PERIOD:PT1H}
+      batch-size: ${PROFILE_IMAGE_CLEANUP_BATCH_SIZE:500}
+      cron: ${PROFILE_IMAGE_CLEANUP_CRON:0 0 * * * *}
 
 security:
   jwt:

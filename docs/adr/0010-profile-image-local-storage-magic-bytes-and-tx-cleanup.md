@@ -13,7 +13,7 @@
 - 시스템은 업로드 파일에 대해 확장자나 `Content-Type`만 신뢰하지 않고 5MB(5,242,880바이트) 이하 용량 제한, 실제 바이트 시그니처(매직 바이트: `JPEG`, `PNG`, `WEBP`) 일치 검증, `ImageIO` + `TwelveMonkeys ImageIO WebP`(`3.15.3`) `ImageReader` 기반의 1단계 헤더 해상도 선검증(가로·세로 각 `1px`~`4,096px`, 최대 `16,777,216`픽셀)과 2단계 실제 디코딩 검증을 순서대로 수행해야 합니다 (**MUST**).
 - 시스템은 원본 파일명을 폐기하고 서버 생성 UUID v4 + 정규화 확장자 조합의 `ProfileImageKey` 값 객체만 DB(`members.profile_image_key`)와 파일 시스템 경로에 사용해야 합니다 (**MUST**).
 - 시스템은 `PUT /api/v1/members/me/profile-image`(업로드·교체), `DELETE /api/v1/members/me/profile-image`(삭제), `GET /api/v1/profile-images/{fileName}`(공개 조회, `SecurityConfig` `permitAll`) API를 제공해야 합니다 (**MUST**).
-- 시스템은 기존 파일 삭제를 `ProfileImageDeletedEvent` + `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`으로, DB 롤백 시 신규 업로드 파일 정리를 `ProfileImageStoredEvent` + `@TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)`으로 처리해야 합니다 (**MUST**).
+- 시스템은 기존 파일 삭제를 `ProfileImageDeletedEvent` + `@TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)`으로, DB 롤백 시 신규 업로드 파일 정리를 `ProfileImageStoredEvent` + `@TransactionalEventListener(phase = TransactionPhase.AFTER_ROLLBACK)`으로 즉시 처리하고, 삭제 실패나 롤백 전 프로세스 종료로 잔존한 고아 파일은 `ProfileImageOrphanCleaner` + `@Scheduled`(`ProfileImageOrphanCleanupScheduler`)로 유예 기간(`storage.profile-image.cleanup.grace-period`, 기본 `PT1H`)이 경과한 미참조 파일만 배치 청소해야 합니다 (**MUST**).
 - 시스템은 `MemberResponse`의 `profileImageUrl`과 `PostResponse`·`PostSummaryResponse`의 `authorProfileImageUrl`에 프로필 이미지 URL(미등록·탈퇴 회원은 `null`)을 포함해야 합니다 (**MUST**).
 
 ## 3. 탈락한 대안
@@ -32,4 +32,4 @@
 - `ProfileImageStorage` 인터페이스 분리로 향후 S3/CloudFront 전환 시 `LocalProfileImageStorage`와 URL 해석기만 교체하면 도메인·서비스 로직은 변경하지 않아도 됩니다.
 - `AFTER_COMMIT` / `AFTER_ROLLBACK` 이벤트 리스너는 기존 `ADR-0007`·`ADR-0008`의 이벤트 패턴과 일관되며, `MemberService`가 트랜잭션 동기화 인프라에 직접 결합하지 않도록 유지합니다.
 - 트레이드오프 1: 다중 서버 인스턴스 수평 확장 환경에서는 로컬 디스크가 인스턴스 간 공유되지 않으므로, 운영 다중화 시점에 S3 구현체로 전환해야 합니다 (**MUST**).
-- 트레이드오프 2: `AFTER_COMMIT` 이후 디스크 I/O 장애로 기존 파일 삭제가 실패할 경우 일시적 고아 파일이 남을 수 있으며, 로그를 남기고 향후 배치 청소 작업으로 보완할 수 있습니다 (**MAY**).
+- 트레이드오프 2: `AFTER_COMMIT`/`AFTER_ROLLBACK` 직전 프로세스 비정상 종료나 일시적 디스크 I/O 장애로 남은 고아 파일은 `ProfileImageOrphanCleanupScheduler`가 유예 기간(`grace-period`) 경과 후 배치 조회로 자동 회수하며, 유예 기간 설정으로 업로드 진행 중인 정상 파일의 오삭제를 방지합니다. 향후 수백만 파일 규모로 확장 시 삭제 Outbox 테이블이나 S3 Inventory 기반 배치로 보강할 수 있습니다 (**MAY**).

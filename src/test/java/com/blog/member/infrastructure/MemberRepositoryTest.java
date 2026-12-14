@@ -12,7 +12,9 @@ import com.blog.member.domain.ProfileImageKey;
 import com.blog.member.domain.ProfileImageType;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -121,6 +123,25 @@ class MemberRepositoryTest {
         assertThat(memberRepository.existsByIdAndStatus(memberId, MemberStatus.ACTIVE)).isFalse();
         assertThat(memberRepository.existsByEmail(email)).isFalse();
         assertThat(memberRepository.existsByNickname(nickname)).isFalse();
+        assertThat(memberRepository.findReferencedProfileImageKeys(List.of(imageKey))).isEmpty();
+    }
+
+    @Test
+    void findsOnlyReferencedProfileImageKeysFromCandidateBatch() {
+        Member member =
+                memberRepository.saveAndFlush(
+                        Member.register(
+                                new Email("img@blog.com"), VALID_HASH, new Nickname("이미저1")));
+        ProfileImageKey referencedKey = ProfileImageKey.generate(ProfileImageType.PNG);
+        ProfileImageKey orphanKey = ProfileImageKey.generate(ProfileImageType.JPEG);
+        member.changeProfileImage(referencedKey);
+        entityManager.flush();
+        entityManager.clear();
+
+        Set<ProfileImageKey> found =
+                memberRepository.findReferencedProfileImageKeys(List.of(referencedKey, orphanKey));
+
+        assertThat(found).containsExactly(referencedKey);
     }
 
     @Test
