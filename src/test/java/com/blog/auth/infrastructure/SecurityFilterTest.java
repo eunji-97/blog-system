@@ -45,7 +45,7 @@ import org.springframework.web.bind.annotation.RestController;
     SecurityFilterTest.SecurityTestController.class,
     SecurityFilterTest.ContentSecurityTestController.class
 })
-@EnableConfigurationProperties(JwtProperties.class)
+@EnableConfigurationProperties({JwtProperties.class, CorsProperties.class})
 class SecurityFilterTest {
 
     private final MockMvc mockMvc;
